@@ -13,6 +13,7 @@ export default function RegistroEmpresaPage() {
   const [nombre, setNombre] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [codigo, setCodigo] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
@@ -22,7 +23,7 @@ export default function RegistroEmpresaPage() {
     event.preventDefault()
     setError('')
     try {
-      await registrarEmpresa({ empresa: empresa.trim(), local: local.trim(), nombre: nombre.trim(), username: username.trim(), password })
+      await registrarEmpresa({ empresa: empresa.trim(), local: local.trim(), nombre: nombre.trim(), username: username.trim(), password, codigo: codigo.trim() })
       navigate('/', { replace: true })
     } catch (cause) { setError(parseApiError(cause)) }
   }
@@ -34,6 +35,7 @@ export default function RegistroEmpresaPage() {
       <label htmlFor="admin-name">Nombre del administrador<input id="admin-name" autoComplete="name" value={nombre} onChange={(event) => setNombre(event.target.value)} maxLength={120} required/></label>
       <label htmlFor="new-username">Usuario<input id="new-username" autoComplete="username" autoCapitalize="none" value={username} onChange={(event) => setUsername(event.target.value)} maxLength={100} required/></label>
       <label htmlFor="new-password">Contraseña<PasswordInput id="new-password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={10} maxLength={100} required/><small>Mínimo 10 caracteres</small></label>
+      <label htmlFor="activation-code">Código de activación<input id="activation-code" autoComplete="off" autoCapitalize="none" value={codigo} onChange={(event) => setCodigo(event.target.value)} maxLength={200} required/><small>Lo define quien administra el servidor</small></label>
       {error && <Alert>{error}</Alert>}
       <button className="btn large" type="submit" disabled={isLoading}>{isLoading ? 'Creando…' : 'Crear cuenta'}</button>
     </form>

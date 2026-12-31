@@ -1,15 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { BellRing, RefreshCw } from 'lucide-react'
-import { cambiarEstadoPedido, listarPedidos, listarPedidosCocina } from '../../api/pedidoApi'
+import { cambiarEstadoPedido, listarPedidosCocina } from '../../api/pedidoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
 import { minutesSince } from '../../lib/format'
-import { useAuth } from '../../context/AuthContext'
 import type { PedidoResponse } from '../../types/pedido'
 import { useSmartPolling } from '../../hooks/useSmartPolling'
 
 export default function CocinaPage() {
-  const { user } = useAuth()
   const [orders, setOrders] = useState<PedidoResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -21,16 +19,14 @@ export default function CocinaPage() {
 
   const refresh = useCallback(async () => {
     try {
-      // /cocina solo permite ADMIN y CHEF; MOZO consulta el mismo estado desde el endpoint paginado.
-      const all = user?.rol === 'MOZO' ? await listarPedidos('PENDIENTE') : await listarPedidosCocina()
+      const all = await listarPedidosCocina()
       setCurrentTime(Date.now())
-      setOrders((Array.isArray(all) ? all : []).filter((order) => order.estado === 'PENDIENTE'
-        && (Array.isArray(order.items) ? order.items : []).some((item) => item.area === 'COCINA' || item.area === 'ADICIONAL'))
+      setOrders(all.filter((order) => order.items.some((item) => item.area === 'COCINA' || item.area === 'ADICIONAL'))
         .sort((left, right) => new Date(left.creadoEn).getTime() - new Date(right.creadoEn).getTime()))
       setError('')
     } catch (cause) { setError(parseApiError(cause)) }
     finally { setLoading(false) }
-  }, [user])
+  }, [])
 
   const refreshNow = useSmartPolling(refresh, 5000)
 
@@ -41,7 +37,8 @@ export default function CocinaPage() {
     setError('')
     try {
       const updatedOrder = await cambiarEstadoPedido(order.id, { estado: 'LISTO' })
-      if (updatedOrder.estado !== 'LISTO') throw new Error('El servidor no confirmó que la comanda esté lista.')
+      // Un pedido ya cobrado sale de cocina, pero sigue como PAGADO.
+      if (updatedOrder.estado !== 'LISTO' && updatedOrder.estado !== 'PAGADO') throw new Error('El servidor no confirmó que la comanda esté lista.')
       setOrders((current) => current.filter((currentOrder) => currentOrder.id !== order.id))
       setCheckedDishes((current) => {
         const remaining = new Set(current)
@@ -70,7 +67,7 @@ export default function CocinaPage() {
       return <article className={`kitchen-ticket ${minutes >= 15 ? 'urgent' : minutes >= 8 ? 'late' : ''}`} key={order.id}>
         <header><h2>{order.tipo === 'SALON' ? `Mesa ${order.mesaNumero ?? '—'}` : order.clienteNombre || `Pedido #${order.id}`}</h2><span>{minutes < 1 ? 'Ahora' : `${minutes} min`}</span></header>
         <div>
-          {order.tipo === 'PARA_LLEVAR' && <strong className="takeaway-tag">Para llevar</strong>}
+          {(order.tipo === 'PARA_LLEVAR' || order.estado === 'PAGADO') && <div className="chips">{order.tipo === 'PARA_LLEVAR' && <strong className="takeaway-tag">Para llevar</strong>}{order.estado === 'PAGADO' && <strong className="badge ok">Pagado</strong>}</div>}
           <ul>{order.items.filter((item) => item.area !== 'ESTANTE').map((item) => {
             const key = `${order.id}:${item.id}`
             return <li key={item.id}><button type="button" className="dish" aria-pressed={checkedDishes.has(key)} onClick={() => toggleDish(order.id, item.id)}><b>{item.cantidad}</b><span>{item.productoNombre}</span>{item.paraLlevar && order.tipo === 'SALON' && <em className="go">Para llevar</em>}{item.nota && <em>{item.nota}</em>}</button></li>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { abrirJornada, cerrarJornada, listarJornadas, listarMovimientosActuales, registrarGasto } from '../../api/cajaApi'
-import { buscarPedidosPagados, listarPedidosActivos } from '../../api/pedidoApi'
+import { buscarPedidosPagados, listarPedidosPorCobrar } from '../../api/pedidoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
 import Modal from '../../components/Modal'
@@ -104,7 +104,7 @@ export default function CajaPage() {
 
   function startClosing() {
     setCounted(''); setError(''); setUnpaid(null); setDialog('close')
-    listarPedidosActivos().then(setUnpaid).catch((cause: unknown) => setError(`No se pudo comprobar si quedan pedidos sin cobrar. ${parseApiError(cause)}`))
+    listarPedidosPorCobrar().then(setUnpaid).catch((cause: unknown) => setError(`No se pudo comprobar si quedan pedidos sin cobrar. ${parseApiError(cause)}`))
   }
 
   function handleClose(event: FormEvent<HTMLFormElement>) {

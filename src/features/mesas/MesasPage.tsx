@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { BellRing, Plus, ShoppingBag, X } from 'lucide-react'
 import { actualizarMesa, cambiarEstadoMesa, crearMesa, eliminarMesa, listarMesas, listarTodasMesas } from '../../api/mesaApi'
 import { listarProductos } from '../../api/catalogoApi'
-import { listarPedidosActivos } from '../../api/pedidoApi'
+import { listarPedidosEnCurso } from '../../api/pedidoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
 import Modal from '../../components/Modal'
@@ -34,6 +34,7 @@ export default function MesasPage() {
   const [params, setParams] = useSearchParams()
   const [mesas, setMesas] = useState<MesaResponse[]>([])
   const [orders, setOrders] = useState<PedidoResponse[]>([])
+  const [paidOrders, setPaidOrders] = useState<PedidoResponse[]>([])
   const [products, setProducts] = useState<ProductoResponse[]>([])
   const [now, setNow] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -44,24 +45,31 @@ export default function MesasPage() {
   const [tableForm, setTableForm] = useState<{ mesa: MesaResponse | null; numero: string; capacidad: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
-  const previousStates = useRef<Map<number, string> | null>(null)
+  const previousStates = useRef<Map<number, PedidoResponse> | null>(null)
   const noticeTimer = useRef<number | null>(null)
 
   const refresh = useCallback(async () => {
     try {
-      const [allMesas, available, active] = await Promise.all([isAdmin ? listarTodasMesas() : listarMesas(), listarProductos(), listarPedidosActivos()])
+      const [allMesas, available, current] = await Promise.all([isAdmin ? listarTodasMesas() : listarMesas(), listarProductos(), listarPedidosEnCurso()])
       const previous = previousStates.current
-      const newlyReady = previous ? active.filter((order) => order.estado === 'LISTO' && previous.get(order.id) !== 'LISTO') : []
+      const active = current.filter((order) => order.estado !== 'PAGADO')
+      const currentIds = new Set(current.map((order) => order.id))
+      // Un pedido ya pagado está listo cuando deja la lista de cocina.
+      const newlyReady = previous ? [
+        ...active.filter((order) => order.estado === 'LISTO' && previous.get(order.id)?.estado !== 'LISTO'),
+        ...[...previous.values()].filter((order) => order.estado === 'PAGADO' && !currentIds.has(order.id)),
+      ] : []
       if (newlyReady.length) {
         setReadyNotices(newlyReady.map(orderTitle))
         if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
         noticeTimer.current = window.setTimeout(() => setReadyNotices([]), 10000)
         playReadyBell()
       }
-      previousStates.current = new Map(active.map((order) => [order.id, order.estado]))
+      previousStates.current = new Map(current.map((order) => [order.id, order]))
       setNow(Date.now())
       setMesas(allMesas)
       setOrders(active)
+      setPaidOrders(current.filter((order) => order.estado === 'PAGADO'))
       setProducts(available.filter((product) => product.disponible && (product.area !== 'ESTANTE' || (product.stock ?? 0) > 0)))
       setError('')
       setLoading(false)
@@ -143,7 +151,8 @@ export default function MesasPage() {
         const order = orderOf(mesa.id)
         return <li key={mesa.id}><button type="button" className={`table-figure ${state}`} aria-pressed={selectedId === mesa.id} aria-label={`Mesa ${mesa.numero}, ${stateLabel[state]}`} onClick={() => setSelectedId(mesa.id)}><i/><i/><i/><i/><b>{state === 'ready' && <BellRing size={22}/>}{mesa.numero}</b><span>{order ? elapsed(order.creadoEn, now) : state === 'held' ? 'Reservada' : state === 'busy' ? 'Ocupada' : `${mesa.capacidad} pers.`}</span></button></li>
       })}</ul> : <p className="card empty">{isAdmin ? 'Aún no hay mesas. Crea la primera con «Nueva mesa».' : 'Aún no hay mesas en este local.'}</p>}
-      {takeaways.length > 0 && <><h2>Para llevar ({takeaways.length})</h2><ul className="takeaways">{takeaways.map((order) => <li key={order.id}><button type="button" onClick={() => setParams({ pedido: String(order.id) })}><span><strong>{order.clienteNombre || `Pedido #${order.id}`}</strong><em className={`badge ${order.estado === 'LISTO' ? 'ready' : ''}`} style={{ fontStyle: 'normal' }}>{order.estado === 'LISTO' ? 'Listo' : 'Preparando'}</em></span><span>{elapsed(order.creadoEn, now)}<b>{money(order.total)}</b></span></button></li>)}</ul></>}
+      {takeaways.length > 0 && <><h2>Para llevar ({takeaways.length})</h2><ul className="takeaways">{takeaways.map((order) => <li key={order.id}><button type="button" onClick={() => setParams({ pedido: String(order.id) })}><span><strong>{order.clienteNombre || `Pedido #${order.id}`}</strong><em className={`badge ${order.estado === 'LISTO' ? 'ready' : ''}`}>{order.estado === 'LISTO' ? 'Listo' : 'Preparando'}</em></span><span>{elapsed(order.creadoEn, now)}<b>{money(order.total)}</b></span></button></li>)}</ul></>}
+      {paidOrders.length > 0 && <><h2>Pagados, en cocina ({paidOrders.length})</h2><ul className="takeaways">{paidOrders.map((order) => <li className="card" key={order.id}><span><strong>{orderTitle(order)}</strong><em className="badge ok">Pagado</em></span><span>{elapsed(order.creadoEn, now)}</span></li>)}</ul></>}
     </section>
 
     <aside className={`table-panel${selected ? '' : ' idle'}`} aria-label="Mesa seleccionada">

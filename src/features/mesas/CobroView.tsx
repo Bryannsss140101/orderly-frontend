@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { pagarPedido } from '../../api/pedidoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
-import { cents, money, needsKitchen, orderTitle } from '../../lib/format'
+import { cents, money, orderTitle } from '../../lib/format'
 import type { MetodoPago, PagoParcialRequest, PedidoResponse } from '../../types/pedido'
 
 const methods: { value: MetodoPago; label: string }[] = [
@@ -85,7 +85,6 @@ export default function CobroView({ order, onClose, onPaid }: { order: PedidoRes
       <div className="due"><span>Total a cobrar</span><div className="amount">{money(total)}</div></div>
     </section>
     <section className="pay-main">
-      {needsKitchen(order) && <Alert kind="warn">Este pedido sigue en cocina. Si lo cobras ahora, dejará de verse en la pantalla de cocina.</Alert>}
       <h2>{split ? 'Pago dividido' : 'Método de pago'}</h2>
       {split ? <div className="split"><ul className="split">{split.map((line, index) => <li key={line.id}><select aria-label={`Método del pago ${index + 1}`} value={line.metodoPago} onChange={(event) => setLine(line.id, { metodoPago: event.target.value as MetodoPago })}>{methods.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><input aria-label={`Monto del pago ${index + 1}`} inputMode="decimal" value={line.monto} onChange={(event) => { if (validAmount(event.target.value)) setLine(line.id, { monto: event.target.value }) }}/><button type="button" className="icon-button" disabled={split.length <= 2} aria-label={`Quitar pago ${index + 1}`} onClick={() => setSplit(split.filter((item) => item.id !== line.id))}><Trash2 size={20}/></button></li>)}</ul>
         <button type="button" className="btn quiet" onClick={addLine}><Plus size={20}/>Agregar otro pago</button>

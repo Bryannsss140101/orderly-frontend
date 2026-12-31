@@ -19,6 +19,3 @@ export const areaLabel: Record<AreaProducto, string> = { COCINA: 'Cocina', ESTAN
 export const orderTitle = (order: PedidoResponse) => order.tipo === 'SALON'
   ? `Mesa ${order.mesaNumero ?? '—'}`
   : order.clienteNombre ? `Para llevar: ${order.clienteNombre}` : `Para llevar #${order.id}`
-
-export const needsKitchen = (order: PedidoResponse) => order.estado === 'PENDIENTE'
-  && order.items.some((item) => item.area !== 'ESTANTE')

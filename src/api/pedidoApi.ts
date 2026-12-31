@@ -25,11 +25,19 @@ export async function listarPedidosCocina(): Promise<PedidoResponse[]> {
     .map(normalizePedido)
 }
 
-/** Only open orders: the floor polls this every few seconds, so it must not grow with the sales history. */
-export async function listarPedidosActivos(): Promise<PedidoResponse[]> {
-  const groups = await Promise.all((['PENDIENTE', 'LISTO', 'ENTREGADO'] as const).map((estado) => listarPedidos(estado)))
-  // An order can change state between the three requests; keep one copy of each.
+/**
+ * Orders the floor cares about: open ones, plus those already paid that the kitchen has not finished
+ * (returned as PAGADO). Polled every few seconds, so it must not grow with the sales history.
+ */
+export async function listarPedidosEnCurso(): Promise<PedidoResponse[]> {
+  const groups = await Promise.all([listarPedidosCocina(), listarPedidos('LISTO'), listarPedidos('ENTREGADO')])
+  // An order can change state between the requests; keep one copy of each.
   return [...new Map(groups.flat().map((pedido) => [pedido.id, pedido])).values()]
+}
+
+/** Orders that still have to be charged. */
+export async function listarPedidosPorCobrar(): Promise<PedidoResponse[]> {
+  return (await listarPedidosEnCurso()).filter((pedido) => pedido.estado !== 'PAGADO')
 }
 
 /** Loads paid orders from newest to oldest and stops once every requested id was found. */

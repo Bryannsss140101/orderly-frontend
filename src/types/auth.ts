@@ -21,6 +21,7 @@ export interface EmpresaRegistroRequest {
   nombre: string
   username: string
   password: string
+  codigo: string
 }
 
 export interface RegisterRequest {

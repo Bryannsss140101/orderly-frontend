@@ -197,6 +197,8 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
 .table-figure.held { --seat: #b5a5e3; border-color: var(--held-line); background: var(--held); }
 .table-figure[aria-pressed=true] { box-shadow: 0 0 0 4px var(--panel), 0 0 0 7px var(--ink); }
 .takeaways { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.takeaways em { font-style: normal; }
+.takeaways .card { display: grid; gap: 10px; padding: 14px 16px; }
 .takeaways button { display: flex; flex-direction: column; gap: 10px; width: 100%; min-height: 104px; padding: 14px 16px; border: 2px solid var(--panel); border-radius: var(--radius); background: var(--panel); text-align: left; }
 .takeaways button:hover { border-color: var(--ink); }
 .takeaways span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
