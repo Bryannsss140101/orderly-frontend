@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCaja } from '../context/CajaContext'
 import type { Rol } from '../types/auth'
 import CambiarClaveModal from './CambiarClaveModal'
+import Logo from './Logo'
 import Modal from './Modal'
 
 interface Section { path: string; label: string; icon: LucideIcon; roles: Rol[]; primary?: boolean }
@@ -60,7 +61,7 @@ export default function Layout() {
 
   return <div className="shell">
     <aside className="rail">
-      <Link className="brand" to="/">Ordearly</Link>
+      <Link className="brand" to="/"><Logo stacked/></Link>
       <nav aria-label="Secciones">{visible.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path}><Icon size={22} aria-hidden="true"/><span>{label}</span></NavLink>)}</nav>
       <button type="button" className="rail-exit" onClick={logout}><LogOut size={22} aria-hidden="true"/><span>Salir</span></button>
     </aside>
