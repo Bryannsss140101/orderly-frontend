@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { apiClient, extractList, fetchAllPages, type PagedList } from './client'
-import type { AbrirJornadaRequest, CerrarJornadaRequest, GastoCajaResponse, JornadaCajaResponse, PagoResponse, RegistrarGastoRequest } from '../types/caja'
+import type { AbrirJornadaRequest, AnulacionResponse, CerrarJornadaRequest, GastoCajaResponse, JornadaCajaResponse, PagoResponse, RegistrarGastoRequest } from '../types/caja'
 
 function extractNestedList<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value.filter((item): item is T => item != null)
@@ -42,13 +42,13 @@ export async function obtenerJornadaActual(): Promise<JornadaCajaResponse | null
 }
 
 /** Payments and expenses of the open shift; /caja/actual only returns their totals. */
-export async function listarMovimientosActuales(): Promise<{ pagos: PagoResponse[]; gastos: GastoCajaResponse[] }> {
+export async function listarMovimientosActuales(): Promise<{ pagos: PagoResponse[]; gastos: GastoCajaResponse[]; anulaciones: AnulacionResponse[] }> {
   const all = <T>(path: string) => fetchAllPages(async (page) => {
     const response = await apiClient.get<T[] | PagedList<T>>(path, { params: { page, size: 100 } })
     return response.data
   })
-  const [pagos, gastos] = await Promise.all([all<PagoResponse>('/api/v1/caja/actual/pagos'), all<GastoCajaResponse>('/api/v1/caja/actual/gastos')])
-  return { pagos, gastos }
+  const [pagos, gastos, anulaciones] = await Promise.all([all<PagoResponse>('/api/v1/caja/actual/pagos'), all<GastoCajaResponse>('/api/v1/caja/actual/gastos'), all<AnulacionResponse>('/api/v1/caja/actual/anulaciones')])
+  return { pagos, gastos, anulaciones }
 }
 
 export async function listarJornadas(): Promise<JornadaCajaResponse[]> {

@@ -67,3 +67,14 @@ export async function pagarPedido(id: number, data: CerrarPedidoRequest): Promis
   const response = await apiClient.post<PedidoResponse>(`/api/v1/pedidos/${id}/pagar`, data)
   return normalizePedido(response.data)
 }
+
+/** Lowers the quantity of a product already sent; zero removes it from the order. */
+export async function reducirItemPedido(id: number, itemId: number, cantidad: number): Promise<PedidoResponse> {
+  const response = await apiClient.patch<PedidoResponse>(`/api/v1/pedidos/${id}/items/${itemId}`, { cantidad })
+  return normalizePedido(response.data)
+}
+
+export async function anularCobroPedido(id: number, motivo: string): Promise<PedidoResponse> {
+  const response = await apiClient.post<PedidoResponse>(`/api/v1/pedidos/${id}/anular-cobro`, { motivo })
+  return normalizePedido(response.data)
+}

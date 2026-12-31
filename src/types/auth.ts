@@ -42,6 +42,17 @@ export interface UsuarioResponse {
   localId: number | null
 }
 
+export interface CambiarClaveRequest {
+  actual: string
+  nueva: string
+}
+
+export interface RecuperarClaveRequest {
+  username: string
+  codigo: string
+  nueva: string
+}
+
 export interface CambiarEstadoUsuarioRequest {
   activo: boolean
 }

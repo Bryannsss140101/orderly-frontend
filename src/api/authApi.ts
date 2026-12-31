@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { AuthResponse, EmpresaRegistroRequest, LoginRequest, RegisterRequest, UsuarioResponse } from '../types/auth'
+import type { AuthResponse, CambiarClaveRequest, EmpresaRegistroRequest, LoginRequest, RecuperarClaveRequest, RegisterRequest, UsuarioResponse } from '../types/auth'
 
 export async function login(data: LoginRequest): Promise<AuthResponse> {
   const response = await apiClient.post<AuthResponse>('/api/v1/auth/login', data)
@@ -8,6 +8,16 @@ export async function login(data: LoginRequest): Promise<AuthResponse> {
 
 export async function registrarEmpresa(data: EmpresaRegistroRequest): Promise<AuthResponse> {
   const response = await apiClient.post<AuthResponse>('/api/v1/auth/registro-empresa', data)
+  return response.data
+}
+
+export async function cambiarClave(data: CambiarClaveRequest): Promise<AuthResponse> {
+  const response = await apiClient.put<AuthResponse>('/api/v1/auth/clave', data)
+  return response.data
+}
+
+export async function recuperarClave(data: RecuperarClaveRequest): Promise<AuthResponse> {
+  const response = await apiClient.post<AuthResponse>('/api/v1/auth/recuperar', data)
   return response.data
 }
 

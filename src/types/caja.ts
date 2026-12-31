@@ -24,6 +24,16 @@ export interface PagoResponse {
   fechaHora: string
 }
 
+export interface AnulacionResponse {
+  id: number
+  pedidoId: number
+  metodoPago: MetodoPagoCaja
+  monto: number
+  anuladoEn: string
+  anuladoPor: string
+  motivo: string
+}
+
 export interface GastoCajaResponse {
   id: number
   concepto: string

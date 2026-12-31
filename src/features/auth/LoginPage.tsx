@@ -35,6 +35,7 @@ export default function LoginPage() {
       {error && <Alert>{error}</Alert>}
       <button className="btn large" type="submit" disabled={isLoading}>{isLoading ? 'Ingresando…' : 'Ingresar'}</button>
     </form>
+    <Link className="auth-link" to="/recuperar">Olvidé mi contraseña</Link>
     <Link className="auth-link" to="/registro">Crear una empresa</Link>
   </AuthShell>
 }

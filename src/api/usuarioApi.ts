@@ -13,6 +13,10 @@ export async function cambiarEstadoUsuario(id: number, data: CambiarEstadoUsuari
   return response.data
 }
 
+export async function restablecerClaveUsuario(id: number, nueva: string): Promise<void> {
+  await apiClient.put(`/api/v1/usuarios/${id}/clave`, { nueva })
+}
+
 export async function eliminarUsuario(id: number): Promise<void> {
   await apiClient.delete(`/api/v1/usuarios/${id}`)
 }

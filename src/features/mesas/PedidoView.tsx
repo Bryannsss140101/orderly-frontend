@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Search } from 'lucide-react'
-import { agregarItemsPedido, cambiarEstadoPedido, crearPedido } from '../../api/pedidoApi'
+import { agregarItemsPedido, cambiarEstadoPedido, crearPedido, reducirItemPedido } from '../../api/pedidoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
 import Modal from '../../components/Modal'
 import { elapsed, money, orderTitle } from '../../lib/format'
 import type { ProductoResponse } from '../../types/catalogo'
 import type { MesaResponse } from '../../types/mesa'
-import type { PedidoResponse } from '../../types/pedido'
+import type { DetallePedidoResponse, PedidoResponse } from '../../types/pedido'
 
 interface CartLine { id: string; product: ProductoResponse; quantity: number; note: string; paraLlevar: boolean }
 
@@ -33,6 +33,7 @@ export default function PedidoView({ mesa, order, products, now, onClose, onChar
   const [observations, setObservations] = useState('')
   const [showTicket, setShowTicket] = useState(Boolean(order))
   const [cancelling, setCancelling] = useState(false)
+  const [removing, setRemoving] = useState<{ item: DetallePedidoResponse; quantity: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const busyRef = useRef(false)
@@ -96,6 +97,17 @@ export default function PedidoView({ mesa, order, products, now, onClose, onChar
     await onDone(`Pedido de ${title} enviado.`, true)
   })
 
+  // El último producto no se quita: para eso está cancelar el pedido.
+  const removable = (item: DetallePedidoResponse) => order && order.items.length > 1 ? item.cantidad : item.cantidad - 1
+
+  const removeItem = () => run(async () => {
+    if (!order || !removing) return
+    const { item, quantity } = removing
+    await reducirItemPedido(order.id, item.id, item.cantidad - quantity)
+    setRemoving(null)
+    await onDone(`Se quitó ${quantity} ${item.productoNombre} de ${title}.`, false)
+  })
+
   const cancel = () => run(async () => {
     if (!order) return
     await cambiarEstadoPedido(order.id, { estado: 'CANCELADO' })
@@ -117,7 +129,7 @@ export default function PedidoView({ mesa, order, products, now, onClose, onChar
       <header className="order-head only-small"><button type="button" className="icon-button" onClick={editable ? () => setShowTicket(false) : leave} aria-label={editable ? 'Volver a productos' : 'Volver a mesas'}><ArrowLeft size={26}/></button><h1>{title}</h1></header>
       <div className="ticket-scroll">
         {order && <><div className="card-head" style={{ margin: 0 }}><h2>Pedido #{order.id}</h2><span className={`badge ${order.estado === 'LISTO' ? 'ready' : ''}`}>{order.estado === 'LISTO' ? 'Listo' : order.estado === 'ENTREGADO' ? 'Entregado' : 'En preparación'}</span></div>
-          <ul className="sent">{order.items.map((item) => <li key={item.id}><b>{item.cantidad}</b><span>{item.productoNombre}</span><span>{money(item.subtotal + item.cargoEnvaseTotal)}</span>{(item.nota || (item.paraLlevar && !takeaway)) && <small>{[item.paraLlevar && !takeaway ? 'Para llevar' : '', item.nota].filter(Boolean).join('. ')}</small>}</li>)}</ul>
+          <ul className="sent">{order.items.map((item) => <li key={item.id}><b>{item.cantidad}</b><span>{item.productoNombre}</span><span>{money(item.subtotal + item.cargoEnvaseTotal)}</span>{(item.nota || (item.paraLlevar && !takeaway)) && <small>{[item.paraLlevar && !takeaway ? 'Para llevar' : '', item.nota].filter(Boolean).join('. ')}</small>}{editable && removable(item) > 0 && <button type="button" className="sent-remove" disabled={busy} onClick={() => { setError(''); setRemoving({ item, quantity: 1 }) }} aria-label={`Quitar ${item.productoNombre}`}>Quitar</button>}</li>)}</ul>
           {order.observaciones && <p className="order-note">{order.observaciones}</p>}</>}
         {editable && <><h2 className={order ? 'divider' : ''}>Por enviar</h2>
           {cart.length ? <ul className="pending">{cart.map((line) => <li key={line.id}>
@@ -136,6 +148,13 @@ export default function PedidoView({ mesa, order, products, now, onClose, onChar
     </aside>
 
     <div className="order-bar"><div><span>{cartCount ? `${cartCount} por enviar` : order ? 'Cuenta actual' : 'Sin productos'}</span><strong>{money(total)}</strong></div><button type="button" className="btn" disabled={!order && !cart.length} onClick={() => setShowTicket(true)}>{cartCount ? 'Revisar y enviar' : 'Ver cuenta'}</button></div>
+
+    {removing && <Modal title={`Quitar ${removing.item.productoNombre}`} onClose={() => { setRemoving(null); setError('') }} busy={busy}>
+      <p>Hay {removing.item.cantidad} en el pedido. Se descuenta de la cuenta y cocina verá el cambio.</p>
+      {removable(removing.item) > 1 && <div className="remove-count"><span>¿Cuántos quitas?</span><div className="stepper"><button type="button" disabled={removing.quantity <= 1} onClick={() => setRemoving({ ...removing, quantity: removing.quantity - 1 })} aria-label="Quitar menos">−</button><b>{removing.quantity}</b><button type="button" disabled={removing.quantity >= removable(removing.item)} onClick={() => setRemoving({ ...removing, quantity: removing.quantity + 1 })} aria-label="Quitar más">+</button></div></div>}
+      {error && <Alert>{error}</Alert>}
+      <div className="form-actions"><button type="button" className="btn secondary" disabled={busy} onClick={() => { setRemoving(null); setError('') }}>Volver</button><button type="button" className="btn danger" disabled={busy} onClick={() => void removeItem()}>{busy ? 'Quitando…' : `Quitar ${removing.quantity}`}</button></div>
+    </Modal>}
 
     {cancelling && order && <Modal title="¿Cancelar este pedido?" onClose={() => setCancelling(false)} busy={busy}>
       <p>{title}, {money(order.total)}. El pedido sale de cocina y se repone el stock.{mesa && ' La mesa queda libre.'} No se puede deshacer.</p>

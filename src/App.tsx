@@ -14,6 +14,7 @@ const MesasPage = lazy(() => import('./features/mesas/MesasPage'))
 const CocinaPage = lazy(() => import('./features/cocina/CocinaPage'))
 const ReportesPage = lazy(() => import('./features/reportes/ReportesPage'))
 const LocalesPage = lazy(() => import('./features/locales/LocalesPage'))
+const RecuperarPage = lazy(() => import('./features/auth/RecuperarPage'))
 const RegistroEmpresaPage = lazy(() => import('./features/auth/RegistroEmpresaPage'))
 
 function RoleLanding() {
@@ -27,6 +28,7 @@ function RoleLanding() {
 export default function App() {
   return <AuthProvider><CajaProvider><BrowserRouter><Suspense fallback={<div className="page-loading" role="status">Cargando vista…</div>}><Routes>
     <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/recuperar" element={<RecuperarPage/>}/>
     <Route path="/registro" element={<RegistroEmpresaPage/>}/>
     <Route element={<ProtectedRoute/>}><Route element={<Layout/>}>
       <Route path="/" element={<RoleLanding/>}/>

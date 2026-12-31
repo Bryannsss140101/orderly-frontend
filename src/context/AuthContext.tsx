@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { getMe, login as loginRequest, registrarEmpresa as registrarEmpresaRequest } from '../api/authApi'
+import { cambiarClave as cambiarClaveRequest, getMe, login as loginRequest, recuperarClave as recuperarClaveRequest, registrarEmpresa as registrarEmpresaRequest } from '../api/authApi'
 import { listarLocales } from '../api/localApi'
 import { LOCAL_ID_KEY, TOKEN_KEY } from '../api/client'
-import type { EmpresaRegistroRequest, LoginRequest, Rol, UsuarioResponse } from '../types/auth'
+import type { AuthResponse, CambiarClaveRequest, EmpresaRegistroRequest, LoginRequest, RecuperarClaveRequest, Rol, UsuarioResponse } from '../types/auth'
 
 interface AuthContextValue {
   user: UsuarioResponse | null
@@ -11,6 +11,8 @@ interface AuthContextValue {
   isLoading: boolean
   login: (credentials: LoginRequest) => Promise<void>
   registrarEmpresa: (data: EmpresaRegistroRequest) => Promise<void>
+  recuperarClave: (data: RecuperarClaveRequest) => Promise<void>
+  cambiarClave: (data: CambiarClaveRequest) => Promise<void>
   logout: () => void
   hasRole: (roles: Rol[]) => boolean
 }
@@ -55,10 +57,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:expired', clearSession)
   }, [clearSession])
 
-  const login = useCallback(async (credentials: LoginRequest) => {
+  const startSession = useCallback(async (request: () => Promise<AuthResponse>) => {
     setIsLoading(true)
     try {
-      const response = await loginRequest(credentials)
+      const response = await request()
       localStorage.setItem(TOKEN_KEY, response.token)
       localStorage.setItem(LOCAL_ID_KEY, String(response.localId))
       setToken(response.token)
@@ -71,25 +73,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSession])
 
-  const registrarEmpresa = useCallback(async (data: EmpresaRegistroRequest) => {
-    setIsLoading(true)
-    try {
-      const response = await registrarEmpresaRequest(data)
-      localStorage.setItem(TOKEN_KEY, response.token)
-      localStorage.setItem(LOCAL_ID_KEY, String(response.localId))
-      setToken(response.token)
-      setUser(await getMe())
-    } catch (error) {
-      clearSession()
-      throw error
-    } finally {
-      setIsLoading(false)
-    }
-  }, [clearSession])
+  const login = useCallback((credentials: LoginRequest) => startSession(() => loginRequest(credentials)), [startSession])
+  const registrarEmpresa = useCallback((data: EmpresaRegistroRequest) => startSession(() => registrarEmpresaRequest(data)), [startSession])
+  const recuperarClave = useCallback((data: RecuperarClaveRequest) => startSession(() => recuperarClaveRequest(data)), [startSession])
+
+  // The old token stops working, so keep the new one; the selected local does not change.
+  const cambiarClave = useCallback(async (data: CambiarClaveRequest) => {
+    const response = await cambiarClaveRequest(data)
+    localStorage.setItem(TOKEN_KEY, response.token)
+    setToken(response.token)
+  }, [])
 
   const logout = useCallback(() => clearSession(), [clearSession])
   const hasRole = useCallback((roles: Rol[]) => Boolean(user && roles.includes(user.rol)), [user])
-  const value = useMemo(() => ({ user, token, isAuthenticated: Boolean(token && user), isLoading, login, registrarEmpresa, logout, hasRole }), [user, token, isLoading, login, registrarEmpresa, logout, hasRole])
+  const value = useMemo(() => ({ user, token, isAuthenticated: Boolean(token && user), isLoading, login, registrarEmpresa, recuperarClave, cambiarClave, logout, hasRole }), [user, token, isLoading, login, registrarEmpresa, recuperarClave, cambiarClave, logout, hasRole])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
