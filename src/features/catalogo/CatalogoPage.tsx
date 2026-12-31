@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Edit3, PackagePlus, Plus, Search, X } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { actualizarProducto, cambiarEstadoProducto, crearProducto, listarProductos, listarTodosProductos } from '../../api/catalogoApi'
 import { parseApiError } from '../../api/client'
+import Alert from '../../components/Alert'
+import Modal from '../../components/Modal'
+import { areaLabel, money } from '../../lib/format'
 import { useAuth } from '../../context/AuthContext'
 import type { AreaProducto, ProductoRequest, ProductoResponse } from '../../types/catalogo'
 
 const areas: AreaProducto[] = ['COCINA', 'ESTANTE', 'ADICIONAL']
 const emptyForm: ProductoRequest = { nombre: '', categoria: '', area: 'COCINA', precioVenta: 0, cargoEnvase: 0, stock: null }
-const currency = (amount: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(amount)
-const categoryLabel = (category: string) => {
-  const normalized = category.trim().toLocaleUpperCase('es')
-  if (normalized === 'COCINA') return 'Cocina'
-  if (normalized === 'ESTANTE') return 'Estante'
-  if (normalized === 'ADICIONAL') return 'Adicional'
-  return category.trim()
-}
+const categoryLabel = (category: string) => areaLabel[category.trim().toLocaleUpperCase('es') as AreaProducto] ?? category.trim()
 
 export default function CatalogoPage() {
   const { user } = useAuth()
@@ -72,12 +68,30 @@ export default function CatalogoPage() {
     catch (cause) { setError(parseApiError(cause)) }
   }
 
-  return <section className="module-page catalog-page">
-    <div className="page-header module-heading"><div className="page-heading-copy"><h1 className="page-title">Productos</h1><p className="page-subtitle">Catálogo de platos, bebidas y adicionales</p></div>{isAdmin && <button className="btn-primary module-primary" onClick={openCreate}><Plus size={16}/> Nuevo producto</button>}</div>
-    {error && <div className="module-alert" role="alert">{error}<button onClick={() => setError('')} aria-label="Cerrar"><X size={15}/></button></div>}
-    <div className="catalog-toolbar"><label className="catalog-search"><Search size={16}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" className="field-input"/></label><select value={category} onChange={(event) => setCategory(event.target.value)} className="field-input"><option value="">Todas las categorías</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select><select value={area} onChange={(event) => setArea(event.target.value as AreaProducto | '')} className="field-input"><option value="">Todas las áreas</option>{areas.map((item) => <option key={item} value={item}>{item === 'COCINA' ? 'Cocina' : item === 'ESTANTE' ? 'Estante' : 'Adicional'}</option>)}</select><span className="catalog-count">{filtered.length} productos</span></div>
-    {loading ? <div className="module-loading">Cargando…</div> : filtered.length ? <div className="product-grid">{filtered.map((product) => <article className="surface-card product-card" key={product.id}><div className="product-card-top"><div className="product-symbol"><PackagePlus size={19}/></div><span className={`area-badge ${product.area.toLowerCase()}`}>{product.area === 'COCINA' ? 'Cocina' : product.area === 'ESTANTE' ? 'Estante' : 'Adicional'}</span></div><div className="product-card-copy"><span className="product-category">{product.categoria}</span><h2>{product.nombre}</h2></div><div className="product-card-meta"><strong>{currency(product.precioVenta)}</strong>{product.area === 'ESTANTE' && <span className={`stock-indicator ${(product.stock ?? 0) < 5 ? 'low' : ''}`}>Stock: {product.stock ?? 0}</span>}</div><div className="product-card-foot"><span className={`availability ${product.disponible ? 'available' : 'unavailable'}`}><i/>{product.disponible ? 'Activo' : 'Inactivo'}</span>{isAdmin && <div className="product-actions"><button className="edit-product" onClick={() => openEdit(product)} aria-label={`Editar ${product.nombre}`}><Edit3 size={14}/> Editar</button><button className={`availability-toggle ${product.disponible ? 'on' : ''}`} role="switch" aria-checked={product.disponible} aria-label={`${product.disponible ? 'Desactivar' : 'Activar'} ${product.nombre}`} onClick={() => void toggleAvailability(product)}><i/></button></div>}</div></article>)}</div> : <div className="module-empty">Sin productos</div>}
+  return <section className="page">
+    <header className="page-head"><h1>Productos</h1>{isAdmin && <button type="button" className="btn" onClick={openCreate}><Plus size={20}/>Nuevo producto</button>}</header>
+    {error && !modalOpen && <Alert onClose={() => setError('')}>{error}</Alert>}
+    <div className="form-row"><label className="search"><Search size={20} aria-hidden="true"/><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" aria-label="Buscar producto"/></label>
+      <select aria-label="Categoría" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Todas las categorías</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select>
+      <select aria-label="Área" value={area} onChange={(event) => setArea(event.target.value as AreaProducto | '')}><option value="">Todas las áreas</option>{areas.map((item) => <option key={item} value={item}>{areaLabel[item]}</option>)}</select></div>
+    {loading && !products.length ? <p className="loading">Cargando productos…</p> : filtered.length ? <section className="card"><h2>{filtered.length === 1 ? '1 producto' : `${filtered.length} productos`}</h2><ul className="rows">{filtered.map((product) => <li key={product.id}>
+      <div className="row-main"><strong>{product.nombre}</strong><span>{[...new Set([categoryLabel(product.categoria), areaLabel[product.area]])].join(', ')}</span></div>
+      {product.area === 'ESTANTE' && <span className={`badge ${(product.stock ?? 0) < 5 ? 'off' : ''}`}>Quedan {product.stock ?? 0}</span>}
+      {!product.disponible && <span className="badge off">No se vende</span>}
+      <b className="price">{money(product.precioVenta)}</b>
+      {isAdmin && <div className="row-actions"><button type="button" className="btn small quiet" onClick={() => openEdit(product)} aria-label={`Editar ${product.nombre}`}>Editar</button><button type="button" className="btn small quiet" onClick={() => void toggleAvailability(product)} aria-label={`${product.disponible ? 'Desactivar' : 'Activar'} ${product.nombre}`}>{product.disponible ? 'Desactivar' : 'Activar'}</button></div>}
+    </li>)}</ul></section> : <p className="card empty">{products.length ? 'Ningún producto coincide con la búsqueda.' : 'Aún no hay productos. Crea el primero con «Nuevo producto».'}</p>}
 
-    {modalOpen && <div className="module-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false) }}><section className="surface-card module-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title"><button className="module-modal-close" onClick={() => setModalOpen(false)} aria-label="Cerrar"><X size={18}/></button><h2 id="product-modal-title">{editing ? 'Editar producto' : 'Nuevo producto'}</h2><form onSubmit={submitProduct} className="module-form"><label>Nombre<input required value={form.nombre} onChange={(event) => setForm({ ...form, nombre: event.target.value })} placeholder="Nombre" className="field-input"/></label><label>Categoría<select required value={customCategory ? '__custom__' : form.categoria} onChange={(event) => { const value = event.target.value; setCustomCategory(value === '__custom__'); setForm({ ...form, categoria: value === '__custom__' ? '' : value }) }} className="field-input"><option value="" disabled>Seleccionar categoría</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}<option value="__custom__">Nueva categoría…</option></select>{customCategory && <input required autoFocus value={form.categoria} onChange={(event) => setForm({ ...form, categoria: event.target.value })} placeholder="Nombre de categoría" className="field-input"/>}</label><div className="form-columns"><label>Área<select value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value as AreaProducto, stock: event.target.value === 'ESTANTE' ? (form.stock ?? 0) : null })} className="field-input">{areas.map((item) => <option key={item} value={item}>{item === 'COCINA' ? 'Cocina' : item === 'ESTANTE' ? 'Estante' : 'Adicional'}</option>)}</select></label><label>Precio de venta<input type="number" min="0.01" step="0.01" required value={form.precioVenta || ''} onChange={(event) => setForm({ ...form, precioVenta: Number(event.target.value) })} className="field-input"/></label></div><div className="form-columns"><label>Cargo de envase<input type="number" min="0" step="0.01" required value={form.cargoEnvase} onChange={(event) => setForm({ ...form, cargoEnvase: Number(event.target.value) })} className="field-input"/></label>{form.area === 'ESTANTE' && <label>Existencias iniciales<input type="number" min="0" step="1" required value={form.stock ?? 0} onChange={(event) => setForm({ ...form, stock: Number(event.target.value) })} className="field-input"/></label>}</div>{error && <div className="module-alert" role="alert">{error}</div>}<div className="module-form-actions"><button type="button" className="btn-secondary module-secondary" onClick={() => setModalOpen(false)}>Cancelar</button><button className="btn-primary module-primary" disabled={saving}>{saving ? 'Guardando…' : editing ? 'Guardar' : 'Crear'}</button></div></form></section></div>}
+    {modalOpen && <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} onClose={() => { setModalOpen(false); setError('') }} busy={saving}><form onSubmit={submitProduct} className="form">
+      <label>Nombre<input required value={form.nombre} onChange={(event) => setForm({ ...form, nombre: event.target.value })}/></label>
+      <label>Categoría<select required value={customCategory ? '__custom__' : form.categoria} onChange={(event) => { const value = event.target.value; setCustomCategory(value === '__custom__'); setForm({ ...form, categoria: value === '__custom__' ? '' : value }) }}><option value="" disabled>Elige una categoría</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}<option value="__custom__">Nueva categoría…</option></select></label>
+      {customCategory && <label>Nombre de la categoría<input required autoFocus value={form.categoria} onChange={(event) => setForm({ ...form, categoria: event.target.value })}/></label>}
+      <div className="form-row"><label>Área<select value={form.area} onChange={(event) => setForm({ ...form, area: event.target.value as AreaProducto, stock: event.target.value === 'ESTANTE' ? (form.stock ?? 0) : null })}>{areas.map((item) => <option key={item} value={item}>{areaLabel[item]}</option>)}</select></label>
+        <label>Precio (S/)<input type="number" inputMode="decimal" min="0.01" step="0.01" required value={form.precioVenta || ''} onChange={(event) => setForm({ ...form, precioVenta: Number(event.target.value) })}/></label>
+        <label>Cargo por envase (S/)<input type="number" inputMode="decimal" min="0" step="0.01" required value={form.cargoEnvase} onChange={(event) => setForm({ ...form, cargoEnvase: Number(event.target.value) })}/></label>
+        {form.area === 'ESTANTE' && <label>Unidades disponibles<input type="number" inputMode="numeric" min="0" step="1" required value={form.stock ?? 0} onChange={(event) => setForm({ ...form, stock: Number(event.target.value) })}/></label>}</div>
+      {error && <Alert>{error}</Alert>}
+      <button className="btn large" disabled={saving}>{saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear producto'}</button>
+    </form></Modal>}
   </section>
 }

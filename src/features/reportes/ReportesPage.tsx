@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, FileBarChart, RefreshCw } from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { listarJornadas } from '../../api/cajaApi'
 import { listarPedidos } from '../../api/pedidoApi'
 import { extractList, parseApiError } from '../../api/client'
+import Alert from '../../components/Alert'
+import { money } from '../../lib/format'
 import type { JornadaCajaResponse } from '../../types/caja'
 import type { PedidoResponse } from '../../types/pedido'
 
-const money = (amount: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(amount)
 const currentDate = new Date()
 const MONTHS = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat('es-PE', { month: 'long' }).format(new Date(2024, index, 1)))
 
@@ -57,9 +58,9 @@ export default function ReportesPage() {
     setLoading(true)
     setError('')
     try {
-      const [cashHistory, allOrders] = await Promise.all([listarJornadas(), listarPedidos()])
+      const [cashHistory, allOrders] = await Promise.all([listarJornadas(), listarPedidos('PAGADO')])
       setJornadas(extractList(cashHistory).filter((item) => item.estado === 'CERRADA'))
-      setOrders(extractList(allOrders).filter((item) => item.estado === 'PAGADO'))
+      setOrders(extractList(allOrders))
     } catch (cause) {
       setError(parseApiError(cause))
     } finally {
@@ -116,14 +117,14 @@ export default function ReportesPage() {
         // Historial de caja de algunas versiones del API solo incluye el total agregado.
         // Usa pedidos pagados cuando estén disponibles y el resumen de la jornada como respaldo.
         const listedOrderTotal = shiftOrders.reduce((total, order) => total + order.total, 0)
+        // El historial no detalla métodos de pago. El arqueo sí fija cuánto efectivo neto entró;
+        // los egresos se toman como pagados en efectivo, que es lo habitual.
         const cashSalesFromCount = shift.montoContado !== null && shift.descuadre !== null
-          ? Math.max(0, shift.montoContado - shift.montoApertura - shift.descuadre + shift.gastos
-            .filter((expense) => expense.metodoPago === 'EFECTIVO')
-            .reduce((total, expense) => total + expense.monto, 0))
-          : 0
+          ? Math.max(0, shift.montoContado - shift.montoApertura - shift.descuadre + shift.totalGastos)
+          : null
         const salesTotal = shift.totalPagos > 0
           ? shift.totalPagos
-          : listedOrderTotal || cashSalesFromCount
+          : listedOrderTotal || (cashSalesFromCount ?? 0)
         const salesDay = byDate.get(closedDate)
         if (salesDay) {
           salesDay.real += salesTotal
@@ -131,8 +132,9 @@ export default function ReportesPage() {
           const listedCashSales = shiftOrders
             .filter((order) => order.metodoPago === 'EFECTIVO')
             .reduce((total, order) => total + order.total, 0)
-          salesDay.cash += listedCashSales || cashSalesFromCount
-          salesDay.digital += Math.max(0, salesTotal - (listedCashSales || cashSalesFromCount))
+          const cashSales = Math.min(salesTotal, cashSalesFromCount ?? listedCashSales)
+          salesDay.cash += cashSales
+          salesDay.digital += Math.max(0, salesTotal - cashSales)
         }
       }
       for (const expense of shift.gastos) {
@@ -144,7 +146,10 @@ export default function ReportesPage() {
       }
       if (shift.gastos.length === 0 && shift.totalGastos > 0) {
         const expensesDay = byDate.get(closedDate)
-        if (expensesDay) expensesDay.expenses += shift.totalGastos
+        if (expensesDay) {
+          expensesDay.expenses += shift.totalGastos
+          expensesDay.cashExpenses += shift.totalGastos
+        }
       }
     }
     return result
@@ -186,22 +191,28 @@ export default function ReportesPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
-  return <section className="reports-page">
-    <header className="page-header reports-heading"><div className="page-heading-copy"><h1 className="page-title">Reportes</h1><p className="page-subtitle">Resumen mensual de ventas y egresos</p></div><div className="reports-tools"><label>Mes<select value={month} onChange={(event) => setMonth(Number(event.target.value))} className="field-input">{MONTHS.map((name, index) => <option key={name} value={index} disabled={year === currentDate.getFullYear() && index > currentDate.getMonth()}>{name}</option>)}</select></label><label>Año<select value={year} onChange={(event) => { const nextYear = Number(event.target.value); setYear(nextYear); if (nextYear === currentDate.getFullYear() && month > currentDate.getMonth()) setMonth(currentDate.getMonth()) }} className="field-input">{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label><button className="reports-refresh" onClick={() => void loadReport()} disabled={loading} aria-label="Actualizar reporte"><RefreshCw size={15}/></button></div></header>
-    {error && <div className="module-alert" role="alert">{error}</div>}
-    {loading ? <div className="module-loading">Cargando…</div> : <>
-      <div className="reports-kpis">
-        <article className="surface-card report-kpi primary"><span>Ventas</span><strong>{money(totals.real)}</strong></article>
-        <article className="surface-card report-kpi digital"><span>Pagos digitales</span><strong>{money(totals.digital)}</strong></article>
-        <article className="surface-card report-kpi cash"><span>Efectivo</span><strong>{money(totals.netCash)}</strong></article>
-        <article className="surface-card report-kpi"><span>Egresos</span><strong>{money(totals.expenses)}</strong></article>
-        <article className={`report-kpi ${totals.variance === null ? 'variance-unknown' : totals.variance >= 0 ? 'variance-ok' : 'variance-loss'}`}><span>Descuadre</span><strong>{totals.variance === null ? 'Sin arqueos' : `${totals.variance >= 0 ? '+' : '−'} ${money(Math.abs(totals.variance))}`}</strong></article>
+  const monthName = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))
+  const weekday = (day: number) => new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(new Date(year, month, day))
+  const activeDays = days.filter((day) => day.hasJourney || day.real > 0 || day.expenses > 0)
+
+  return <section className="page">
+    <header className="page-head"><h1>Reportes</h1><div className="report-filters">
+      <select aria-label="Mes" value={month} onChange={(event) => setMonth(Number(event.target.value))}>{MONTHS.map((name, index) => <option key={name} value={index} disabled={year === currentDate.getFullYear() && index > currentDate.getMonth()}>{name}</option>)}</select>
+      <select aria-label="Año" value={year} onChange={(event) => { const nextYear = Number(event.target.value); setYear(nextYear); if (nextYear === currentDate.getFullYear() && month > currentDate.getMonth()) setMonth(currentDate.getMonth()) }}>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+      <button type="button" className="icon-button" onClick={() => void loadReport()} disabled={loading} aria-label="Actualizar reporte"><RefreshCw size={20}/></button></div></header>
+    {error && <Alert>{error}</Alert>}
+    {loading ? <p className="loading">Cargando reporte…</p> : !error && <>
+      <div className="kpis">
+        <div className="kpi main"><span>Ventas</span><strong>{money(totals.real)}</strong></div>
+        <div className="kpi"><span>Yape, Plin y tarjeta</span><strong>{money(totals.digital)}</strong></div>
+        <div className="kpi"><span>Efectivo</span><strong>{money(totals.netCash)}</strong></div>
+        <div className="kpi"><span>Egresos</span><strong>{money(totals.expenses)}</strong></div>
+        <div className={`kpi ${(totals.variance ?? 0) < 0 ? 'bad' : ''}`}><span>Diferencia de caja</span><strong>{totals.variance === null ? '—' : totals.variance === 0 ? 'Cuadra' : `${totals.variance > 0 ? '+' : '−'}${money(Math.abs(totals.variance))}`}</strong></div>
       </div>
-
-      <section className="surface-card report-panel daily-chart-panel"><header className="report-panel-heading"><div><h2>Recaudación diaria</h2></div><strong>{new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))}</strong></header><div className="daily-chart-scroll"><svg className="daily-chart" width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label="Gráfico de recaudación diaria del mes"><line x1="14" y1={baseline} x2={chartWidth - 8} y2={baseline} className="chart-axis"/>{days.map((day, index) => { const x = 18 + index * 34; const barHeight = day.real ? Math.max(3, (day.real / chartMax) * 126) : 0; const y = baseline - barHeight; return <g key={day.date}><title>{day.date}: {money(day.real)}</title>{day.real > 0 && <><rect x={x + 7} y={y} width="18" height={barHeight} rx="3" className="daily-bar"/><text x={x + 16} y={Math.max(13, y - 5)} textAnchor="middle" className="chart-value">{shortAmount(day.real)}</text></>}<text x={x + 16} y={baseline + 17} textAnchor="middle" className="chart-day">{day.day}</text></g> })}</svg></div></section>
-
-      <section className="surface-card report-panel report-table-panel"><header className="report-panel-heading"><div><h2>Detalle por día</h2></div><button className="reports-export" onClick={exportCsv}><Download size={14}/> Exportar</button></header><div className="report-table-scroll"><table className="data-table report-table"><thead><tr><th>Día / Fecha</th><th>Apertura</th><th>Total vendido</th><th>Efectivo contado</th><th title="Yape, Plin y tarjeta">Pagos digitales</th><th>Gastos</th><th>Descuadre</th><th>Total real</th></tr></thead><tbody>{days.map((day) => { const weekday = new Intl.DateTimeFormat('es-PE', { weekday: 'long' }).format(new Date(year, month, day.day)); return <tr key={day.date}><td><strong>{String(day.day).padStart(2, '0')} - {weekday}</strong></td><td>{day.hasJourney ? money(day.openings) : '—'}</td><td>{money(day.sold)}</td><td>{day.cashCounted === null ? 'Sin arqueo' : money(day.cashCounted)}</td><td>{money(day.digital)}</td><td>{money(day.expenses)}</td><td className="variance-cell">{day.variance === null ? <span className="variance-pill unknown">—</span> : <span className={`variance-pill ${day.variance > 0 ? 'surplus' : day.variance < 0 ? 'shortage' : 'balanced'}`}><span>{day.variance > 0 ? 'Sobrante' : day.variance < 0 ? 'Faltante' : 'Cuadrado'}</span>{day.variance !== 0 && <strong>{money(Math.abs(day.variance))}</strong>}</span>}</td><td><strong>{money(day.real)}</strong></td></tr> })}</tbody></table></div></section>
+      {activeDays.length ? <>
+        <section className="card"><h2>Ventas por día</h2><div className="table-scroll"><svg className="chart" width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label={`Ventas por día, ${monthName}`}><line x1="14" y1={baseline} x2={chartWidth - 8} y2={baseline}/>{days.map((day, index) => { const x = 18 + index * 34; const barHeight = day.real ? Math.max(3, (day.real / chartMax) * 140) : 0; const y = baseline - barHeight; return <g key={day.date}><title>{day.date}: {money(day.real)}</title>{day.real > 0 && <><rect x={x + 4} y={y} width="24" height={barHeight} rx="3"/><text x={x + 16} y={y - 6} textAnchor="middle" className="value">{shortAmount(day.real)}</text></>}<text x={x + 16} y={baseline + 20} textAnchor="middle">{day.day}</text></g> })}</svg></div></section>
+        <section className="card"><header className="card-head"><h2>Detalle por día</h2><button type="button" className="btn small secondary" onClick={exportCsv}><Download size={18}/>Exportar a Excel</button></header><div className="table-scroll"><table><thead><tr><th>Día</th><th>Ventas</th><th>Digital</th><th>Egresos</th><th>Inicial</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody>{activeDays.map((day) => <tr key={day.date}><td className="capitalize"><strong>{weekday(day.day)} {day.day}</strong></td><td><strong>{money(day.real)}</strong></td><td>{money(day.digital)}</td><td>{money(day.expenses)}</td><td>{day.hasJourney ? money(day.openings) : '—'}</td><td>{day.cashCounted === null ? '—' : money(day.cashCounted)}</td><td>{day.variance === null ? '—' : <span className={`badge ${day.variance < 0 ? 'off' : 'ok'}`}>{day.variance === 0 ? 'Cuadra' : `${day.variance > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(day.variance))}`}</span>}</td></tr>)}</tbody></table></div></section>
+      </> : <p className="card empty">No hay turnos cerrados en {monthName}. Las ventas aparecen aquí al cerrar la caja.</p>}
     </>}
-    {!loading && !error && jornadas.length === 0 && <div className="reports-empty"><FileBarChart size={23}/><strong>Sin cierres</strong></div>}
   </section>
 }

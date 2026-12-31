@@ -6,7 +6,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Er
   state: ErrorBoundaryState = { hasError: false }
   static getDerivedStateFromError(): ErrorBoundaryState { return { hasError: true } }
   render() {
-    if (this.state.hasError) return <main className="app-error-fallback" role="alert"><div><h1>Error</h1><button className="module-primary" onClick={() => window.location.reload()}>Recargar</button></div></main>
+    if (this.state.hasError) return <main className="full-message" role="alert"><div><h1>Algo salió mal</h1><p>Recarga la página para continuar.</p><button className="btn" onClick={() => window.location.reload()}>Recargar</button></div></main>
     return this.props.children
   }
 }

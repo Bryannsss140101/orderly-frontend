@@ -1,23 +1,37 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { CookingPot, Package, ReceiptText, Store, Table2, UsersRound, Wallet } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ChartColumn, CookingPot, LogOut, Menu, Package, Store, Table2, UsersRound, Wallet, type LucideIcon } from 'lucide-react'
 import { listarLocales, type LocalResponse } from '../api/localApi'
 import { LOCAL_ID_KEY } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useCaja } from '../context/CajaContext'
+import type { Rol } from '../types/auth'
+import Modal from './Modal'
+
+interface Section { path: string; label: string; icon: LucideIcon; roles: Rol[]; primary?: boolean }
+
+const sections: Section[] = [
+  { path: '/mesas', label: 'Mesas', icon: Table2, roles: ['ADMIN', 'MOZO'], primary: true },
+  { path: '/cocina', label: 'Cocina', icon: CookingPot, roles: ['ADMIN', 'MOZO', 'CHEF'], primary: true },
+  { path: '/caja', label: 'Caja', icon: Wallet, roles: ['ADMIN', 'MOZO'], primary: true },
+  { path: '/reportes', label: 'Reportes', icon: ChartColumn, roles: ['ADMIN'] },
+  { path: '/catalogo', label: 'Productos', icon: Package, roles: ['ADMIN'] },
+  { path: '/usuarios', label: 'Usuarios', icon: UsersRound, roles: ['ADMIN'] },
+  { path: '/locales', label: 'Locales', icon: Store, roles: ['ADMIN'] },
+]
+const roleLabels: Record<Rol, string> = { ADMIN: 'Administrador', MOZO: 'Mozo', CHEF: 'Chef' }
 
 export default function Layout() {
   const { user, logout } = useAuth()
   const { cajaAbierta, cajaError, isLoadingCaja } = useCaja()
-  const identity = user?.nombre || user?.username || 'Usuario'
+  const { pathname } = useLocation()
   const [locales, setLocales] = useState<LocalResponse[]>([])
   const [activeLocalId, setActiveLocalId] = useState(() => localStorage.getItem(LOCAL_ID_KEY) || '')
-  const roleLabel = user?.rol === 'ADMIN' ? 'Administrador' : user?.rol === 'MOZO' ? 'Mozo' : user?.rol === 'CHEF' ? 'Chef' : 'Sesión activa'
-  const visibleSections = user?.rol === 'ADMIN'
-    ? [{ path: '/mesas', label: 'Mesas', icon: Table2 }, { path: '/cocina', label: 'Cocina', icon: CookingPot }, { path: '/caja', label: 'Caja', icon: Wallet }, { path: '/reportes', label: 'Reportes', icon: ReceiptText }, { path: '/catalogo', label: 'Productos', icon: Package }, { path: '/usuarios', label: 'Usuarios', icon: UsersRound }, { path: '/locales', label: 'Locales', icon: Store }]
-    : user?.rol === 'MOZO'
-      ? [{ path: '/mesas', label: 'Mesas', icon: Table2 }, { path: '/cocina', label: 'Cocina', icon: CookingPot }, { path: '/caja', label: 'Caja', icon: Wallet }]
-      : [{ path: '/cocina', label: 'Cocina', icon: CookingPot }]
+  const [menuOpen, setMenuOpen] = useState(false)
+  const visible = sections.filter((section) => user && section.roles.includes(user.rol))
+  const primary = visible.filter((section) => section.primary)
+  const secondary = visible.filter((section) => !section.primary)
+  const identity = user?.nombre || user?.username || 'Usuario'
 
   useEffect(() => {
     if (user?.rol !== 'ADMIN') return
@@ -35,18 +49,31 @@ export default function Layout() {
     if (!localId || localId === activeLocalId) return
     localStorage.setItem(LOCAL_ID_KEY, localId)
     setActiveLocalId(localId)
-    window.location.reload()
+    window.location.assign(pathname)
   }
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <a className="brand" href="/">orde<span>arly</span></a>
-      
-      <nav>{visibleSections.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}><Icon size={17} strokeWidth={1.8}/>{label}</NavLink>)}</nav>
-      <div className="sidebar-user"><div className="sidebar-user-avatar">{identity.slice(0, 1).toUpperCase()}</div><div><strong>{identity}</strong><span>{roleLabel}</span></div></div>
+
+  const cashStatus = user?.rol !== 'CHEF' && !isLoadingCaja && <Link className={`cash-status ${cajaError ? 'unknown' : cajaAbierta ? 'open' : 'closed'}`} to="/caja" onClick={() => setMenuOpen(false)}>{cajaError ? 'Caja sin verificar' : cajaAbierta ? 'Caja abierta' : 'Caja cerrada'}</Link>
+  const localPicker = user?.rol === 'ADMIN' && locales.length > 0 && <label className="local-picker"><Store size={18} aria-hidden="true"/><select aria-label="Local activo" value={activeLocalId} onChange={(event) => changeLocal(event.target.value)}>{locales.map((local) => <option value={local.id} key={local.id}>{local.nombre}</option>)}</select></label>
+  const person = <div className="person"><strong>{identity}</strong><span>{user && roleLabels[user.rol]}</span></div>
+
+  return <div className="shell">
+    <aside className="rail">
+      <Link className="brand" to="/">Ordearly</Link>
+      <nav aria-label="Secciones">{visible.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path}><Icon size={22} aria-hidden="true"/><span>{label}</span></NavLink>)}</nav>
+      <button type="button" className="rail-exit" onClick={logout}><LogOut size={22} aria-hidden="true"/><span>Salir</span></button>
     </aside>
-    <div className="main-column">
-      <header className="topbar"><div className="topbar-cash">{(user?.rol === 'ADMIN' || user?.rol === 'MOZO') && !isLoadingCaja && <Link className={`cash-status-link ${cajaError ? 'is-unavailable' : cajaAbierta ? 'is-open' : 'is-closed'}`} to="/caja"><i/>{cajaError ? 'Caja sin verificar' : cajaAbierta ? 'Caja abierta' : 'Caja cerrada'}</Link>}{user?.rol === 'ADMIN' && locales.length > 0 && <label className="active-local-picker"><Store size={15}/><select aria-label="Local activo" value={activeLocalId} onChange={(event) => changeLocal(event.target.value)}>{locales.map((local) => <option value={local.id} key={local.id}>{local.nombre}</option>)}</select></label>}</div><div className="topbar-right"><div className="account"><div className="avatar">{identity.slice(0, 1).toUpperCase()}</div><div className="account-copy"><strong>{identity}</strong><span>{roleLabel}</span></div><button className="logout-button" onClick={logout}>Cerrar sesión</button></div></div></header>
-      <main className="content"><Outlet /></main>
+    <div className="shell-main">
+      <header className="topbar">{cashStatus}{localPicker}{person}</header>
+      <main><Outlet/></main>
     </div>
+    <nav className="tabbar" aria-label="Secciones principales">
+      {primary.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path}><Icon size={22} aria-hidden="true"/><span>{label}</span></NavLink>)}
+      <button type="button" className={secondary.some((section) => pathname.startsWith(section.path)) ? 'active' : ''} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}><Menu size={22} aria-hidden="true"/><span>Más</span></button>
+    </nav>
+    {menuOpen && <Modal title="Más" onClose={() => setMenuOpen(false)}>
+      <div className="more-status">{person}{cashStatus}{localPicker}</div>
+      {secondary.length > 0 && <nav className="more-links" aria-label="Administración">{secondary.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path} onClick={() => setMenuOpen(false)}><Icon size={22} aria-hidden="true"/>{label}</NavLink>)}</nav>}
+      <button type="button" className="btn secondary" onClick={logout}><LogOut size={20} aria-hidden="true"/>Cerrar sesión</button>
+    </Modal>}
   </div>
 }

@@ -29,3 +29,7 @@ export async function cambiarEstadoMesa(id: number, data: CambiarEstadoMesaReque
   const response = await apiClient.patch<MesaResponse>(`/api/v1/mesas/${id}/estado`, data)
   return response.data
 }
+
+export async function eliminarMesa(id: number): Promise<void> {
+  await apiClient.delete(`/api/v1/mesas/${id}`)
+}

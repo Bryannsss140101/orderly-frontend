@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Check, Pencil, Plus, Store, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import Alert from '../../components/Alert'
 import { actualizarLocal, crearLocal, listarLocales, type LocalResponse } from '../../api/localApi'
 import { LOCAL_ID_KEY, parseApiError } from '../../api/client'
 
@@ -19,6 +20,7 @@ export default function LocalesPage() {
     finally { setLoading(false) }
   }, [])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Loads locations when the admin opens this page.
   useEffect(() => { void refresh() }, [refresh])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -55,15 +57,12 @@ export default function LocalesPage() {
     } catch (cause) { setError(parseApiError(cause)) }
   }
 
-  return <section className="locations-page">
-    <header className="page-header"><div className="page-heading-copy"><h1 className="page-title">Locales</h1></div></header>
-    {error && <div className="module-alert" role="alert">{error}</div>}
-    <form className="location-form surface-card" onSubmit={handleSubmit}>
-      <div className="location-form-title"><span><Store size={18}/></span><h2>Nuevo local</h2></div>
-      <div className="location-form-controls"><input className="field-input" aria-label="Nombre del local" placeholder="Nombre del local" value={nombre} onChange={(event) => setNombre(event.target.value)} required maxLength={120}/><button className="btn-primary" type="submit" disabled={saving}><Plus size={16}/>{saving ? 'Guardando…' : 'Agregar'}</button></div>
-    </form>
-    <section className="surface-card locations-list" aria-label="Locales">
-      {loading ? <div className="module-loading">Cargando…</div> : locales.length ? locales.map((local) => <article className="location-row" key={local.id}><div className="location-icon"><Store size={17}/></div>{editingId === local.id ? <input className="field-input location-edit-input" value={editingName} onChange={(event) => setEditingName(event.target.value)} maxLength={120} aria-label="Nombre del local"/> : <strong>{local.nombre}</strong>}<span className={`location-status ${local.activo ? 'active' : 'inactive'}`}>{local.activo ? 'Activo' : 'Inactivo'}</span><div className="location-row-actions">{editingId === local.id ? <><button className="staff-toggle" onClick={() => void saveName(local)} aria-label="Guardar nombre"><Check size={15}/></button><button className="staff-toggle" onClick={() => setEditingId(null)} aria-label="Cancelar"><X size={15}/></button></> : <><button className="staff-toggle" onClick={() => { setEditingId(local.id); setEditingName(local.nombre) }} aria-label="Editar local"><Pencil size={14}/></button><button className="staff-toggle" onClick={() => void toggle(local)}>{local.activo ? 'Desactivar' : 'Activar'}</button></>}</div></article>) : <div className="module-empty">Sin locales</div>}
-    </section>
+  return <section className="page">
+    <header className="page-head"><h1>Locales</h1></header>
+    {error && <Alert onClose={() => setError('')}>{error}</Alert>}
+    <form className="card inline-form" onSubmit={handleSubmit}><input aria-label="Nombre del nuevo local" placeholder="Nombre del nuevo local" value={nombre} onChange={(event) => setNombre(event.target.value)} required maxLength={120}/><button className="btn" type="submit" disabled={saving}><Plus size={20}/>{saving ? 'Guardando…' : 'Agregar'}</button></form>
+    {loading && !locales.length ? <p className="loading">Cargando locales…</p> : <section className="card"><ul className="rows">{locales.map((local) => <li key={local.id}>{editingId === local.id
+      ? <form className="inline-form" onSubmit={(event) => { event.preventDefault(); void saveName(local) }}><input autoFocus required value={editingName} onChange={(event) => setEditingName(event.target.value)} maxLength={120} aria-label="Nombre del local"/><button className="btn">Guardar</button><button type="button" className="btn secondary" onClick={() => setEditingId(null)}>Cancelar</button></form>
+      : <><div className="row-main"><strong>{local.nombre}</strong></div><span className={`badge ${local.activo ? 'ok' : 'off'}`}>{local.activo ? 'Activo' : 'Inactivo'}</span><div className="row-actions"><button type="button" className="btn small quiet" onClick={() => { setEditingId(local.id); setEditingName(local.nombre) }} aria-label={`Cambiar nombre de ${local.nombre}`}>Editar</button><button type="button" className="btn small quiet" onClick={() => void toggle(local)} aria-label={`${local.activo ? 'Desactivar' : 'Activar'} ${local.nombre}`}>{local.activo ? 'Desactivar' : 'Activar'}</button></div></>}</li>)}</ul></section>}
   </section>
 }

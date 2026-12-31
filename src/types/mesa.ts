@@ -1,4 +1,4 @@
-export type EstadoMesa = 'LIBRE' | 'OCUPADA' | 'RESERVADA' | 'INACTIVA'
+export type EstadoMesa = 'LIBRE' | 'OCUPADA' | 'RESERVADA'
 
 export interface MesaRequest {
   numero: number

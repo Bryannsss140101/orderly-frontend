@@ -41,6 +41,16 @@ export async function obtenerJornadaActual(): Promise<JornadaCajaResponse | null
   }
 }
 
+/** Payments and expenses of the open shift; /caja/actual only returns their totals. */
+export async function listarMovimientosActuales(): Promise<{ pagos: PagoResponse[]; gastos: GastoCajaResponse[] }> {
+  const all = <T>(path: string) => fetchAllPages(async (page) => {
+    const response = await apiClient.get<T[] | PagedList<T>>(path, { params: { page, size: 100 } })
+    return response.data
+  })
+  const [pagos, gastos] = await Promise.all([all<PagoResponse>('/api/v1/caja/actual/pagos'), all<GastoCajaResponse>('/api/v1/caja/actual/gastos')])
+  return { pagos, gastos }
+}
+
 export async function listarJornadas(): Promise<JornadaCajaResponse[]> {
   const jornadas = await fetchAllPages(async (page) => {
     const response = await apiClient.get<JornadaCajaResponse[] | PagedList<JornadaCajaResponse>>('/api/v1/caja/historial', { params: { page } })

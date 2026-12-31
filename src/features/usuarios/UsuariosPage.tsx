@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, UserPlus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { registerUser } from '../../api/authApi'
 import { cambiarEstadoUsuario, eliminarUsuario, listarUsuarios } from '../../api/usuarioApi'
 import { parseApiError } from '../../api/client'
+import Alert from '../../components/Alert'
+import Modal from '../../components/Modal'
+import PasswordInput from '../../components/PasswordInput'
 import type { RegisterRequest, Rol, UsuarioResponse } from '../../types/auth'
 
 const initialForm: RegisterRequest = { nombre: '', username: '', password: '', rol: 'MOZO' }
@@ -16,7 +19,7 @@ export default function UsuariosPage() {
   const [users, setUsers] = useState<UsuarioResponse[]>([])
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [updatingUserId, setUpdatingUserId] = useState<number | null>(null)
-  const [showPassword, setShowPassword] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
 
   const refreshUsers = useCallback(async () => {
     setLoadingUsers(true)
@@ -37,6 +40,7 @@ export default function UsuariosPage() {
       const user = await registerUser(form)
       setCreated(user)
       setForm(initialForm)
+      setFormOpen(false)
       await refreshUsers()
     } catch (cause) {
       setError(parseApiError(cause))
@@ -67,23 +71,23 @@ export default function UsuariosPage() {
     finally { setUpdatingUserId(null) }
   }
 
-  return <section className="users-page">
-    <header className="page-header"><div className="page-heading-copy"><h1 className="page-title">Usuarios</h1><p className="page-subtitle">Personal y permisos de acceso</p></div></header>
-    {error && <div className="module-alert" role="alert">{error}</div>}
-    <form className="user-form" onSubmit={handleSubmit}>
-      <div className="user-form-heading"><div className="user-form-icon"><UserPlus size={19}/></div><div><strong>Nuevo usuario</strong></div></div>
-      <div className="user-form-grid">
-        <label>Nombre<input autoComplete="name" required value={form.nombre} onChange={(event) => setForm({ ...form, nombre: event.target.value })} placeholder="Nombre" className="field-input"/></label>
-        <label>Usuario<input autoComplete="off" required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} placeholder="Usuario" className="field-input"/></label>
-        <div className="user-password-group"><label htmlFor="new-user-password">Contraseña</label><div className="password-field"><input id="new-user-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required minLength={1} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} className="field-input"/><button className="password-toggle" type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></div>
-        <label>Rol<select value={form.rol} onChange={(event) => setForm({ ...form, rol: event.target.value as Rol })} className="field-input">{(['MOZO', 'CHEF'] as Rol[]).map((role) => <option key={role} value={role}>{roleNames[role]}</option>)}</select></label>
-      </div>
-      {created && <div className="success-message" role="status">Creado: <strong>{created.username}</strong> · {roleNames[created.rol]}</div>}
-      <div className="user-form-actions"><button className="btn-primary submit-button" disabled={busy}>{busy ? 'Creando usuario…' : 'Crear usuario'}</button></div>
-    </form>
-    <section className="surface-card staff-list" aria-labelledby="staff-list-title">
-      <header><div><h2 id="staff-list-title">Cuentas</h2></div><span>{users.length}</span></header>
-      {loadingUsers ? <div className="module-loading">Cargando…</div> : users.length ? <div className="staff-table-wrap"><table className="data-table staff-table"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{users.map((person) => <tr key={person.id}><td>{person.nombre}</td><td>{person.username}</td><td>{roleNames[person.rol]}</td><td><span className={`staff-status ${person.activo ? 'active' : 'inactive'}`}>{person.activo ? 'Activo' : 'Inactivo'}</span></td><td><div className="staff-actions">{updatingUserId === person.id ? <span className="staff-action-progress">Guardando…</span> : <><button className="staff-toggle" disabled={updatingUserId !== null} onClick={() => void toggleUser(person)}>{person.activo ? 'Desactivar' : 'Activar'}</button>{!person.activo && <button className="staff-delete" disabled={updatingUserId !== null} onClick={() => void deleteUser(person)}>Eliminar</button>}</>}</div></td></tr>)}</tbody></table></div> : <div className="module-empty">Sin usuarios</div>}
-    </section>
+  return <section className="page">
+    <header className="page-head"><h1>Usuarios</h1><button type="button" className="btn" onClick={() => { setError(''); setFormOpen(true) }}><Plus size={20}/>Nuevo usuario</button></header>
+    {error && !formOpen && <Alert onClose={() => setError('')}>{error}</Alert>}
+    {created && <Alert kind="ok" onClose={() => setCreated(null)}>Cuenta creada: {created.username}, {roleNames[created.rol]}.</Alert>}
+    {loadingUsers && !users.length ? <p className="loading">Cargando usuarios…</p> : <section className="card"><ul className="rows">{users.map((person) => <li key={person.id}>
+      <div className="row-main"><strong>{person.nombre}</strong><span>{person.username}, {roleNames[person.rol]}</span></div>
+      <span className={`badge ${person.activo ? 'ok' : 'off'}`}>{person.activo ? 'Activo' : 'Inactivo'}</span>
+      <div className="row-actions"><button type="button" className="btn small quiet" disabled={updatingUserId !== null} onClick={() => void toggleUser(person)} aria-label={`${person.activo ? 'Desactivar' : 'Activar'} ${person.nombre}`}>{person.activo ? 'Desactivar' : 'Activar'}</button>{!person.activo && <button type="button" className="btn small danger-quiet" disabled={updatingUserId !== null} onClick={() => void deleteUser(person)} aria-label={`Eliminar ${person.nombre}`}>Eliminar</button>}</div>
+    </li>)}</ul></section>}
+
+    {formOpen && <Modal title="Nuevo usuario" onClose={() => { setFormOpen(false); setError('') }} busy={busy}><form className="form" onSubmit={handleSubmit}>
+      <label>Nombre<input autoComplete="off" required maxLength={120} value={form.nombre} onChange={(event) => setForm({ ...form, nombre: event.target.value })}/></label>
+      <label>Usuario<input autoComplete="off" autoCapitalize="none" required maxLength={100} value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })}/></label>
+      <label htmlFor="new-user-password">Contraseña<PasswordInput id="new-user-password" autoComplete="new-password" required minLength={6} maxLength={100} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })}/><small>Mínimo 6 caracteres</small></label>
+      <label>Rol<select value={form.rol} onChange={(event) => setForm({ ...form, rol: event.target.value as Rol })}>{(['MOZO', 'CHEF'] as Rol[]).map((role) => <option key={role} value={role}>{roleNames[role]}</option>)}</select></label>
+      {error && <Alert>{error}</Alert>}
+      <button className="btn large" disabled={busy}>{busy ? 'Creando…' : 'Crear usuario'}</button>
+    </form></Modal>}
   </section>
 }

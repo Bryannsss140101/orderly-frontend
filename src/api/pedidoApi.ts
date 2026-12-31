@@ -25,9 +25,24 @@ export async function listarPedidosCocina(): Promise<PedidoResponse[]> {
     .map(normalizePedido)
 }
 
-export async function obtenerPedidoActivoPorMesa(mesaId: number): Promise<PedidoResponse> {
-  const response = await apiClient.get<PedidoResponse>(`/api/v1/pedidos/mesa/${mesaId}/activo`)
-  return normalizePedido(response.data)
+/** Only open orders: the floor polls this every few seconds, so it must not grow with the sales history. */
+export async function listarPedidosActivos(): Promise<PedidoResponse[]> {
+  const groups = await Promise.all((['PENDIENTE', 'LISTO', 'ENTREGADO'] as const).map((estado) => listarPedidos(estado)))
+  // An order can change state between the three requests; keep one copy of each.
+  return [...new Map(groups.flat().map((pedido) => [pedido.id, pedido])).values()]
+}
+
+/** Loads paid orders from newest to oldest and stops once every requested id was found. */
+export async function buscarPedidosPagados(ids: number[]): Promise<PedidoResponse[]> {
+  const missing = new Set(ids)
+  const found: PedidoResponse[] = []
+  for (let page = 0; missing.size > 0; page += 1) {
+    const { data } = await apiClient.get<PagedList<PedidoResponse>>('/api/v1/pedidos', { params: { estado: 'PAGADO', page, size: 100 } })
+    const orders = extractList(data)
+    for (const order of orders) if (missing.delete(order.id)) found.push(normalizePedido(order))
+    if (orders.length < 100) break
+  }
+  return found
 }
 
 export async function agregarItemsPedido(id: number, data: AgregarItemsRequest): Promise<PedidoResponse> {
