@@ -21,7 +21,8 @@ export interface EmpresaRegistroRequest {
   nombre: string
   username: string
   password: string
-  codigo: string
+  codigo?: string
+  invitacion?: string
 }
 
 export interface RegisterRequest {
@@ -40,6 +41,8 @@ export interface UsuarioResponse {
   activo: boolean
   empresaId: number
   localId: number | null
+  /** Administrator of the company that runs Ordearly; missing on older servers. */
+  plataforma?: boolean
 }
 
 export interface CambiarClaveRequest {

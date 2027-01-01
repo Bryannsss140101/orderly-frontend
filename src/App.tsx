@@ -14,8 +14,14 @@ const MesasPage = lazy(() => import('./features/mesas/MesasPage'))
 const CocinaPage = lazy(() => import('./features/cocina/CocinaPage'))
 const ReportesPage = lazy(() => import('./features/reportes/ReportesPage'))
 const LocalesPage = lazy(() => import('./features/locales/LocalesPage'))
+const NegociosPage = lazy(() => import('./features/negocios/NegociosPage'))
 const RecuperarPage = lazy(() => import('./features/auth/RecuperarPage'))
 const RegistroEmpresaPage = lazy(() => import('./features/auth/RegistroEmpresaPage'))
+
+function SoloPlataforma() {
+  const { user } = useAuth()
+  return user?.plataforma ? <NegociosPage/> : <Navigate to="/" replace />
+}
 
 function RoleLanding() {
   const { user, isLoading } = useAuth()
@@ -40,6 +46,7 @@ export default function App() {
       <Route path="/mesas" element={<ProtectedRoute allowedRoles={['ADMIN', 'MOZO']}><MesasPage/></ProtectedRoute>}/>
       <Route path="/usuarios" element={<ProtectedRoute allowedRoles={['ADMIN']}><UsuariosPage/></ProtectedRoute>}/>
       <Route path="/locales" element={<ProtectedRoute allowedRoles={['ADMIN']}><LocalesPage/></ProtectedRoute>}/>
+      <Route path="/negocios" element={<ProtectedRoute allowedRoles={['ADMIN']}><SoloPlataforma/></ProtectedRoute>}/>
       <Route path="/reportes" element={<ProtectedRoute allowedRoles={['ADMIN']}><ReportesPage/></ProtectedRoute>}/>
     </Route></Route>
     <Route path="*" element={<Navigate to="/" replace/>}/>

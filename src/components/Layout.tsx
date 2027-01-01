@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ChartColumn, CookingPot, KeyRound, LogOut, Menu, Package, Store, Table2, UsersRound, Wallet, type LucideIcon } from 'lucide-react'
+import { Building2, ChartColumn, CookingPot, KeyRound, LogOut, Menu, Package, Store, Table2, UsersRound, Wallet, type LucideIcon } from 'lucide-react'
 import { listarLocales, type LocalResponse } from '../api/localApi'
 import { LOCAL_ID_KEY } from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -10,7 +10,7 @@ import CambiarClaveModal from './CambiarClaveModal'
 import Logo from './Logo'
 import Modal from './Modal'
 
-interface Section { path: string; label: string; icon: LucideIcon; roles: Rol[]; primary?: boolean }
+interface Section { path: string; label: string; icon: LucideIcon; roles: Rol[]; primary?: boolean; platform?: boolean }
 
 const sections: Section[] = [
   { path: '/mesas', label: 'Mesas', icon: Table2, roles: ['ADMIN', 'MOZO'], primary: true },
@@ -20,6 +20,7 @@ const sections: Section[] = [
   { path: '/catalogo', label: 'Productos', icon: Package, roles: ['ADMIN'] },
   { path: '/usuarios', label: 'Usuarios', icon: UsersRound, roles: ['ADMIN'] },
   { path: '/locales', label: 'Locales', icon: Store, roles: ['ADMIN'] },
+  { path: '/negocios', label: 'Negocios', icon: Building2, roles: ['ADMIN'], platform: true },
 ]
 const roleLabels: Record<Rol, string> = { ADMIN: 'Administrador', MOZO: 'Mozo', CHEF: 'Chef' }
 
@@ -31,7 +32,7 @@ export default function Layout() {
   const [activeLocalId, setActiveLocalId] = useState(() => localStorage.getItem(LOCAL_ID_KEY) || '')
   const [menuOpen, setMenuOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
-  const visible = sections.filter((section) => user && section.roles.includes(user.rol))
+  const visible = sections.filter((section) => user && section.roles.includes(user.rol) && (!section.platform || user.plataforma))
   const primary = visible.filter((section) => section.primary)
   const secondary = visible.filter((section) => !section.primary)
   const identity = user?.nombre || user?.username || 'Usuario'
