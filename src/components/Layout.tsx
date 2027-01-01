@@ -61,7 +61,7 @@ export default function Layout() {
 
   return <div className="shell">
     <aside className="rail">
-      <Link className="brand" to="/"><Logo stacked/></Link>
+      <Link className="brand" to="/"><Logo compact/></Link>
       <nav aria-label="Secciones">{visible.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path}><Icon size={22} aria-hidden="true"/><span>{label}</span></NavLink>)}</nav>
       <button type="button" className="rail-exit" onClick={logout}><LogOut size={22} aria-hidden="true"/><span>Salir</span></button>
     </aside>
