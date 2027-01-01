@@ -326,25 +326,15 @@ details > summary { min-height: 44px; cursor: pointer; font-size: 20px; font-wei
 /* Acceso */
 .auth { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 100dvh; }
 .auth .logo { align-self: start; justify-self: start; color: var(--action); font-size: 42px; }
-.auth-side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 40px; background: var(--action); color: #fff; overflow: hidden; }
-.auth-side .logo { color: #fff; }
-.auth-side p { max-width: 12em; font-size: 40px; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; }
-/* La comanda cuelga del riel de cocina. */
-.auth-rail { display: grid; justify-items: center; margin-inline: -40px; }
-.auth-rail::before { content: ''; z-index: 1; justify-self: stretch; height: 22px; background: linear-gradient(#dfe3ea, #aab1bd); box-shadow: 0 5px 0 rgb(9 25 80 / .3); }
-.auth-ticket { --tooth: 14px; margin-top: -12px; clip-path: inset(0 0 2px); width: min(380px, calc(100% - 80px)); padding: 42px 28px calc(28px + var(--tooth)); background: #fff; color: var(--ink); rotate: -1.5deg; transform-origin: top; animation: ticket-in .6s cubic-bezier(.2, .8, .2, 1) backwards;
-  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% / calc(var(--tooth) * 2) 100%; }
-.auth-ticket header { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 14px; border-bottom: 2px dashed var(--line-strong); font-size: 18px; font-weight: 600; }
-.auth-ticket header b { font-size: 38px; line-height: 1; font-weight: 800; }
-.auth-ticket ul { display: grid; gap: 12px; padding-block: 18px; }
-.auth-ticket li { display: grid; grid-template-columns: 28px 1fr; font-size: 21px; font-weight: 600; line-height: 1.25; }
-.auth-ticket li b { font-weight: 800; }
-.auth-ticket small { display: block; color: var(--muted); font-size: 16px; font-weight: 500; }
-.auth-ticket footer { padding: 12px 14px; border-radius: var(--radius-control); background: var(--ready); font-size: 18px; font-weight: 800; text-align: center; }
-@keyframes ticket-in { from { transform: translateY(-105%); } }
+.auth-side { position: sticky; top: 0; height: 100dvh; padding: 48px; background: var(--ready); color: var(--ink); overflow: hidden; }
+.auth-side p { font-size: clamp(40px, min(5.6vw, 9vh), 88px); line-height: .95; font-weight: 800; letter-spacing: -.04em; }
+.auth-chef { position: absolute; bottom: -13vh; left: 50%; translate: -50%; }
+.auth-chef .logo { color: var(--action); }
+.auth-chef .logo svg { width: min(86vh, 54vw); height: min(86vh, 54vw); }
+.auth-chef .hat { fill: #fff; animation: hat-on .7s .15s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+@keyframes hat-on { from { translate: 6px -46px; } }
 .auth-main { display: grid; place-items: center; padding: 32px 24px; background: var(--panel); }
 .auth-card { display: grid; gap: 24px; width: min(400px, 100%); }
-.auth-card > .logo { display: none; }
 .auth-link { justify-self: center; padding: 10px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 
 @media (max-width: 1100px) {
@@ -386,12 +376,6 @@ details > summary { min-height: 44px; cursor: pointer; font-size: 20px; font-wei
   .pay-main { max-width: none; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
   .auth { grid-template-columns: 1fr; }
   .auth-side { display: none; }
-  .auth-card > .logo { display: inline-block; }
-}
-@media (min-width: 900px) and (max-height: 760px) {
-  .auth-side { gap: 20px; padding-block: 24px; }
-  .auth-side p { font-size: 30px; }
-  .auth-ticket ul { gap: 6px; padding-block: 12px; }
 }
 @media (min-width: 900px) { .only-small { display: none !important; } }
 
