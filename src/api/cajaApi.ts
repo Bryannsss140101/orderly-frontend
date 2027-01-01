@@ -53,7 +53,7 @@ export async function listarMovimientosActuales(): Promise<{ pagos: PagoResponse
 
 export async function listarJornadas(): Promise<JornadaCajaResponse[]> {
   const jornadas = await fetchAllPages(async (page) => {
-    const response = await apiClient.get<JornadaCajaResponse[] | PagedList<JornadaCajaResponse>>('/api/v1/caja/historial', { params: { page } })
+    const response = await apiClient.get<JornadaCajaResponse[] | PagedList<JornadaCajaResponse>>('/api/v1/caja/historial', { params: { page, size: 100 } })
     return response.data
   })
   return jornadas.filter((jornada): jornada is JornadaCajaResponse => Boolean(jornada && typeof jornada === 'object')).map(normalizeJornada)

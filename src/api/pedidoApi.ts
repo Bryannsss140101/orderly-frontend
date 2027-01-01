@@ -1,5 +1,5 @@
-import { apiClient, extractList, fetchAllPages, type PagedList } from './client'
-import type { AgregarItemsRequest, CambiarEstadoPedidoRequest, CerrarPedidoRequest, CrearPedidoRequest, EstadoPedido, PedidoResponse } from '../types/pedido'
+import { apiClient, extractList, type PagedList } from './client'
+import type { AgregarItemsRequest, CambiarEstadoPedidoRequest, CerrarPedidoRequest, CrearPedidoRequest, PedidoResponse } from '../types/pedido'
 
 function normalizePedido(value: PedidoResponse): PedidoResponse {
   return { ...value, items: Array.isArray(value?.items) ? value.items : [] }
@@ -10,19 +10,9 @@ export async function crearPedido(data: CrearPedidoRequest): Promise<PedidoRespo
   return normalizePedido(response.data)
 }
 
-export async function listarPedidos(estado?: EstadoPedido): Promise<PedidoResponse[]> {
-  const pedidos = await fetchAllPages(async (page) => {
-    const response = await apiClient.get<PedidoResponse[] | PagedList<PedidoResponse>>('/api/v1/pedidos', { params: { ...(estado ? { estado } : {}), page } })
-    return response.data
-  })
-  return pedidos.filter((pedido): pedido is PedidoResponse => Boolean(pedido && typeof pedido === 'object')).map(normalizePedido)
-}
-
 export async function listarPedidosCocina(): Promise<PedidoResponse[]> {
-  const response = await apiClient.get<PedidoResponse[] | PagedList<PedidoResponse>>('/api/v1/pedidos/cocina')
-  return extractList(response.data)
-    .filter((pedido): pedido is PedidoResponse => Boolean(pedido && typeof pedido === 'object'))
-    .map(normalizePedido)
+  const response = await apiClient.get<PedidoResponse[]>('/api/v1/pedidos/cocina')
+  return extractList(response.data).map(normalizePedido)
 }
 
 /**
@@ -30,9 +20,8 @@ export async function listarPedidosCocina(): Promise<PedidoResponse[]> {
  * (returned as PAGADO). Polled every few seconds, so it must not grow with the sales history.
  */
 export async function listarPedidosEnCurso(): Promise<PedidoResponse[]> {
-  const groups = await Promise.all([listarPedidosCocina(), listarPedidos('LISTO'), listarPedidos('ENTREGADO')])
-  // An order can change state between the requests; keep one copy of each.
-  return [...new Map(groups.flat().map((pedido) => [pedido.id, pedido])).values()]
+  const response = await apiClient.get<PedidoResponse[]>('/api/v1/pedidos/en-curso')
+  return extractList(response.data).map(normalizePedido)
 }
 
 /** Orders that still have to be charged. */

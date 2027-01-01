@@ -54,6 +54,8 @@ export interface JornadaCajaResponse {
   saldoNeto: number
   montoContado: number | null
   descuadre: number | null
+  pagosEfectivo: number
+  gastosEfectivo: number
   pagos: PagoResponse[]
   gastos: GastoCajaResponse[]
   movimientos?: unknown[]

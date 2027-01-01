@@ -28,10 +28,8 @@ export async function fetchAllPages<T>(fetchPage: (page: number) => Promise<T[] 
   const totalPages = firstPage.totalPages ?? firstPage.page?.totalPages ?? 1
   if (!Number.isInteger(totalPages) || totalPages <= 1) return results
 
-  for (let page = 1; page < totalPages; page += 1) {
-    results.push(...extractList(await fetchPage(page)))
-  }
-  return results
+  const rest = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) => fetchPage(index + 1)))
+  return [...results, ...rest.flatMap(extractList)]
 }
 
 export const apiClient = axios.create({

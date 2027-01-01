@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { actualizarProducto, cambiarEstadoProducto, crearProducto, listarProductos, listarTodosProductos } from '../../api/catalogoApi'
+import { actualizarProducto, cambiarEstadoProducto, crearProducto, listarTodosProductos } from '../../api/catalogoApi'
 import { parseApiError } from '../../api/client'
 import Alert from '../../components/Alert'
 import Modal from '../../components/Modal'
 import { areaLabel, money } from '../../lib/format'
-import { useAuth } from '../../context/AuthContext'
 import type { AreaProducto, ProductoRequest, ProductoResponse } from '../../types/catalogo'
 
 const areas: AreaProducto[] = ['COCINA', 'ESTANTE', 'ADICIONAL']
@@ -13,8 +12,6 @@ const emptyForm: ProductoRequest = { nombre: '', categoria: '', area: 'COCINA', 
 const categoryLabel = (category: string) => areaLabel[category.trim().toLocaleUpperCase('es') as AreaProducto] ?? category.trim()
 
 export default function CatalogoPage() {
-  const { user } = useAuth()
-  const isAdmin = user?.rol === 'ADMIN'
   const [products, setProducts] = useState<ProductoResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,19 +26,19 @@ export default function CatalogoPage() {
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('')
-    try { setProducts(isAdmin ? await listarTodosProductos() : await listarProductos(area || undefined)) }
+    try { setProducts(await listarTodosProductos()) }
     catch (cause) { setError(parseApiError(cause)) }
     finally { setLoading(false) }
-  }, [isAdmin, area])
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- Loads the catalogue when filters or permissions change.
+  }, [])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Loads the catalogue when the page opens.
   useEffect(() => { void refresh() }, [refresh])
 
   const categories = useMemo(() => [...new Set(products.map((product) => product.categoria))].sort((a, b) => a.localeCompare(b, 'es')), [products])
   const filtered = useMemo(() => products.filter((product) =>
-    (!isAdmin || !area || product.area === area) &&
+    (!area || product.area === area) &&
     (!category || product.categoria === category) &&
     product.nombre.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')),
-  ), [products, isAdmin, area, category, search])
+  ), [products, area, category, search])
 
   function openCreate() { setEditing(null); setForm(emptyForm); setCustomCategory(false); setModalOpen(true); setError('') }
   function openEdit(product: ProductoResponse) {
@@ -69,7 +66,7 @@ export default function CatalogoPage() {
   }
 
   return <section className="page">
-    <header className="page-head"><h1>Productos</h1>{isAdmin && <button type="button" className="btn" onClick={openCreate}><Plus size={20}/>Nuevo producto</button>}</header>
+    <header className="page-head"><h1>Productos</h1><button type="button" className="btn" onClick={openCreate}><Plus size={20}/>Nuevo producto</button></header>
     {error && !modalOpen && <Alert onClose={() => setError('')}>{error}</Alert>}
     <div className="form-row"><label className="search"><Search size={20} aria-hidden="true"/><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto" aria-label="Buscar producto"/></label>
       <select aria-label="Categoría" value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Todas las categorías</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select>
@@ -79,7 +76,7 @@ export default function CatalogoPage() {
       {product.area === 'ESTANTE' && <span className={`badge ${(product.stock ?? 0) < 5 ? 'off' : ''}`}>Quedan {product.stock ?? 0}</span>}
       {!product.disponible && <span className="badge off">No se vende</span>}
       <b className="price">{money(product.precioVenta)}</b>
-      {isAdmin && <div className="row-actions"><button type="button" className="btn small quiet" onClick={() => openEdit(product)} aria-label={`Editar ${product.nombre}`}>Editar</button><button type="button" className="btn small quiet" onClick={() => void toggleAvailability(product)} aria-label={`${product.disponible ? 'Desactivar' : 'Activar'} ${product.nombre}`}>{product.disponible ? 'Desactivar' : 'Activar'}</button></div>}
+      <div className="row-actions"><button type="button" className="btn small quiet" onClick={() => openEdit(product)} aria-label={`Editar ${product.nombre}`}>Editar</button><button type="button" className="btn small quiet" onClick={() => void toggleAvailability(product)} aria-label={`${product.disponible ? 'Desactivar' : 'Activar'} ${product.nombre}`}>{product.disponible ? 'Desactivar' : 'Activar'}</button></div>
     </li>)}</ul></section> : <p className="card empty">{products.length ? 'Ningún producto coincide con la búsqueda.' : 'Aún no hay productos. Crea el primero con «Nuevo producto».'}</p>}
 
     {modalOpen && <Modal title={editing ? 'Editar producto' : 'Nuevo producto'} onClose={() => { setModalOpen(false); setError('') }} busy={saving}><form onSubmit={submitProduct} className="form">
