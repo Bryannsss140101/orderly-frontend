@@ -327,10 +327,10 @@ details > summary { min-height: 44px; cursor: pointer; font-size: 20px; font-wei
 .auth { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 100dvh; }
 .auth .logo { align-self: start; justify-self: start; color: var(--action); font-size: 42px; }
 .auth-side { position: sticky; top: 0; height: 100dvh; padding: 48px; background: var(--ready); color: var(--ink); overflow: hidden; }
-.auth-side p { font-size: clamp(40px, min(5.6vw, 9vh), 88px); line-height: .95; font-weight: 800; letter-spacing: -.04em; }
-.auth-chef { position: absolute; bottom: -13vh; left: 50%; translate: -50%; }
+.auth-side p { font-size: clamp(36px, min(4.4vw, 8vh), 72px); line-height: .95; font-weight: 800; letter-spacing: -.04em; }
+.auth-chef { position: absolute; bottom: -11vh; left: 50%; translate: -50%; }
 .auth-chef .logo { color: var(--action); }
-.auth-chef .logo svg { width: min(86vh, 54vw); height: min(86vh, 54vw); }
+.auth-chef .logo svg { width: min(76vh, 46vw); height: min(76vh, 46vw); }
 .auth-chef .hat { fill: #fff; animation: hat-on .7s .15s cubic-bezier(.3, 1.5, .5, 1) backwards; }
 @keyframes hat-on { from { translate: 6px -46px; } }
 .auth-main { display: grid; place-items: center; padding: 32px 24px; background: var(--panel); }
@@ -419,3 +419,75 @@ details > summary { min-height: 44px; cursor: pointer; font-size: 20px; font-wei
 @media (max-width: 560px) { .rows .row-actions { flex: 1 1 100%; } .rows .row-actions .btn { flex: 1; } .cash-actions { width: 100%; } .cash-actions .btn { padding: 0 8px; font-size: 16px; } }
 @media (max-width: 360px) { .keypad button.wide { font-size: 15px; } .product { padding: 10px; } .product small { font-size: 13px; } }
 @media (max-width: 560px) { .sales header { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .sales header b { grid-area: 1 / 2; justify-self: end; } .sales header span { grid-area: 2 / 1; } .sales header .btn { grid-area: 2 / 2; } }
+
+/* Computadora con mouse: más compacto. Las pantallas táctiles conservan los controles grandes. */
+@media (min-width: 900px) and (pointer: fine) {
+  body { font-size: 15px; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 18px; }
+  .btn { min-height: 42px; padding: 0 16px; font-size: 15px; }
+  .btn.large { min-height: 48px; font-size: 17px; }
+  .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+  .icon-button { width: 40px; height: 40px; }
+  input, select, textarea { min-height: 42px; padding: 7px 12px; font-size: 15px; }
+  .form { gap: 14px; }
+  .form label { gap: 5px; }
+  .form small { font-size: 13px; }
+  .password .icon-button { top: 1px; right: 1px; }
+  .password input { padding-right: 46px; }
+  .search svg { top: 11px; }
+  .chip { min-height: 38px; padding: 0 14px; font-size: 15px; }
+  .empty, .loading { font-size: 16px; }
+  .modal-body { gap: 14px; padding: 18px 20px 20px; }
+  .modal-head h2 { font-size: 22px; }
+
+  .rail { width: 88px; padding: 10px 7px; }
+  .rail nav a, .rail-exit { min-height: 54px; font-size: 12.5px; }
+  .rail .logo svg { width: 46px; height: 46px; }
+  .topbar { min-height: 50px; padding: 4px 20px; }
+  .local-picker select { min-height: 38px; padding: 4px 10px; font-size: 15px; }
+  .page { gap: 16px; padding: 20px; }
+  .card { padding: 16px 18px; }
+  .table-scroll { margin-inline: -18px; padding-inline: 18px; }
+  .kpi { padding: 12px 16px; }
+  .kpi strong { font-size: 24px; }
+  th, td { padding-block: 9px; }
+  .rows > li { min-height: 56px; padding-block: 8px; }
+  .row-main strong { font-size: 16px; }
+
+  .floor { gap: 14px; padding: 20px; }
+  .plan { grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); padding-block: 16px; }
+  .plan > li { height: 150px; }
+  .table-figure { width: 112px; height: 92px; }
+  .table-figure b { font-size: 27px; }
+  .table-figure > span { font-size: 14px; }
+  .table-panel { width: 300px; padding: 20px; }
+  .table-panel h2 { font-size: 34px; }
+  .table-panel dl { font-size: 16px; }
+  .amount { font-size: 38px; }
+  .takeaways button { min-height: 86px; padding: 12px 14px; }
+  .takeaways strong { font-size: 16px; }
+
+  .order-main { gap: 14px; padding: 16px 20px 20px; }
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .product { min-height: 96px; padding: 12px 14px; }
+  .product strong { font-size: 16px; }
+  .product > span { min-height: 28px; font-size: 15px; }
+  .count { min-width: 28px; height: 28px; }
+  .ticket, .pay-bill { width: 340px; }
+  .stepper button { width: 38px; height: 38px; font-size: 20px; }
+  .toggle, .line-extra input { min-height: 38px; }
+  .ticket-total { font-size: 17px; }
+  .ticket-total strong { font-size: 30px; }
+  .ticket-buttons .btn { font-size: 15px; }
+  .pay-bill .amount { font-size: 42px; }
+  .methods button { min-height: 52px; font-size: 16px; }
+  .cash-boxes strong { font-size: 27px; }
+  .keypad { max-height: 320px; grid-template-rows: repeat(4, minmax(44px, 1fr)); gap: 8px; }
+  .keypad button { font-size: 22px; }
+  .keypad button.wide { font-size: 16px; }
+
+  .auth .logo { font-size: 34px; }
+  .auth-card { gap: 18px; }
+  .auth-link { padding: 4px 10px; }
+}
