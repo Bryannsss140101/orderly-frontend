@@ -9,6 +9,9 @@ import type { JornadaCajaResponse } from '../../types/caja'
 import type { PedidoResponse } from '../../types/pedido'
 
 const currentDate = new Date()
+// En el celular el gráfico no cabe entero: se abre en el último día con ventas.
+const showLastSale = (box: HTMLDivElement | null) => { if (box) box.scrollLeft = (Number(box.dataset.last) + 2) * 34 - box.clientWidth }
+
 const MONTHS = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat('es-PE', { month: 'long' }).format(new Date(2024, index, 1)))
 
 interface DaySummary {
@@ -210,7 +213,7 @@ export default function ReportesPage() {
         <div className={`kpi ${(totals.variance ?? 0) < 0 ? 'bad' : ''}`}><span>Diferencia de caja</span><strong>{totals.variance === null ? '—' : totals.variance === 0 ? 'Cuadra' : `${totals.variance > 0 ? '+' : '−'}${money(Math.abs(totals.variance))}`}</strong></div>
       </div>
       {activeDays.length ? <>
-        <section className="card"><h2>Ventas por día</h2><div className="table-scroll"><svg className="chart" width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label={`Ventas por día, ${monthName}`}><line x1="14" y1={baseline} x2={chartWidth - 8} y2={baseline}/>{days.map((day, index) => { const x = 18 + index * 34; const barHeight = day.real ? Math.max(3, (day.real / chartMax) * 140) : 0; const y = baseline - barHeight; return <g key={day.date}><title>{day.date}: {money(day.real)}</title>{day.real > 0 && <><rect x={x + 4} y={y} width="24" height={barHeight} rx="3"/><text x={x + 16} y={y - 6} textAnchor="middle" className="value">{shortAmount(day.real)}</text></>}<text x={x + 16} y={baseline + 20} textAnchor="middle">{day.day}</text></g> })}</svg></div></section>
+        <section className="card"><h2>Ventas por día</h2><div className="table-scroll" ref={showLastSale} data-last={days.findLastIndex((day) => day.real > 0)}><svg className="chart" width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label={`Ventas por día, ${monthName}`}><line x1="14" y1={baseline} x2={chartWidth - 8} y2={baseline}/>{days.map((day, index) => { const x = 18 + index * 34; const barHeight = day.real ? Math.max(3, (day.real / chartMax) * 140) : 0; const y = baseline - barHeight; return <g key={day.date}><title>{day.date}: {money(day.real)}</title>{day.real > 0 && <><rect x={x + 4} y={y} width="24" height={barHeight} rx="3"/><text x={x + 16} y={y - 6} textAnchor="middle" className="value">{shortAmount(day.real)}</text></>}<text x={x + 16} y={baseline + 20} textAnchor="middle">{day.day}</text></g> })}</svg></div></section>
         <section className="card"><header className="card-head"><h2>Detalle por día</h2><button type="button" className="btn small secondary" onClick={exportCsv}><Download size={18}/>Exportar a Excel</button></header><div className="table-scroll"><table><thead><tr><th>Día</th><th>Ventas</th><th>Digital</th><th>Egresos</th><th>Inicial</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody>{activeDays.map((day) => <tr key={day.date}><td className="capitalize"><strong>{weekday(day.day)} {day.day}</strong></td><td><strong>{money(day.real)}</strong></td><td>{money(day.digital)}</td><td>{money(day.expenses)}</td><td>{day.hasJourney ? money(day.openings) : '—'}</td><td>{day.cashCounted === null ? '—' : money(day.cashCounted)}</td><td>{day.variance === null ? '—' : <span className={`badge ${day.variance < 0 ? 'off' : 'ok'}`}>{day.variance === 0 ? 'Cuadra' : `${day.variance > 0 ? 'Sobran' : 'Faltan'} ${money(Math.abs(day.variance))}`}</span>}</td></tr>)}</tbody></table></div></section>
       </> : <p className="card empty">No hay turnos cerrados en {monthName}. Las ventas aparecen aquí al cerrar la caja.</p>}
     </>}

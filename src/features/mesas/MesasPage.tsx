@@ -145,7 +145,7 @@ export default function MesasPage() {
       {error && !tableForm && <Alert onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert kind="ok" onClose={() => setSuccess('')}>{success}</Alert>}
       {readyNotices.length > 0 && <Alert kind="ready" onClose={() => setReadyNotices([])}>{readyNotices.map((notice) => <p key={notice}><BellRing size={20}/>{notice}: listo en cocina</p>)}</Alert>}
-      <ul className="legend">{(['free', 'busy', 'ready', 'held'] as const).map((state) => <li className={state} key={state}><i/>{stateLabel[state]} ({count(state)})</li>)}</ul>
+      <ul className="legend">{(['free', 'busy', 'ready', 'held'] as const).map((state) => <li className={`${state}${count(state) ? '' : ' none'}`} key={state}><i/>{stateLabel[state]} ({count(state)})</li>)}</ul>
       {mesas.length ? <ul className="plan">{mesas.map((mesa) => {
         const state = states.get(mesa.id) ?? 'free'
         const order = orderOf(mesa.id)
